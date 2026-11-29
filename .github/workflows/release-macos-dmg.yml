@@ -1,0 +1,119 @@
+---
+name: Release macOS Apple Silicon DMG
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional tag name to publish a GitHub Release (leave blank to upload workflow artifact only)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Publish Apple Silicon DMG
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and verify MulimgViewer-macOS-arm64.dmg in Docker
+        run: |
+          chmod +x tools/packaging/build_macos_dmg_docker.sh docker/macos-dmg/entrypoint.sh
+          ./tools/packaging/build_macos_dmg_docker.sh
+
+      - name: Generate SHA-256 checksum and release notes
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          DMG="dist/desktop/MulimgViewer-macOS-arm64.dmg"
+          SHA_FILE="dist/desktop/MulimgViewer-macOS-arm64.dmg.sha256"
+          NOTES_FILE="dist/desktop/RELEASE_NOTES.md"
+
+          (cd dist/desktop && sha256sum MulimgViewer-macOS-arm64.dmg > MulimgViewer-macOS-arm64.dmg.sha256)
+          SHA256="$(awk '{print $1}' "$SHA_FILE")"
+          SIZE_HR="$(du -h "$DMG" | awk '{print $1}')"
+
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ inputs.release_tag }}"
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "size=${SIZE_HR}" >> "$GITHUB_OUTPUT"
+
+          cat > "$NOTES_FILE" <<EOF
+          ## MulImgViewerMacOS ${TAG:-Snapshot} — Apple Silicon (M1–M6) & macOS 27 Liquid Glass
+
+          Native Apple Silicon (\`arm64\`) desktop installer for **MulImgViewerMacOS**, bundling Python 3.11, wxPython Cocoa, Pillow, NumPy 2.x, FFmpeg, PyAV, ReportLab, and XlsxWriter.
+
+          ### Highlights
+          - **macOS 27 Liquid Glass UI**: Live **System / Light / Dark Mode** switching plus **Clear**, **Balanced**, and **Tinted** glass density presets in the **Appearance** menu.
+          - **Floating Glass Toolbar & Inspector Cards**: 4×-supersampled Retina monochrome vector icons, macOS Blue (\`#007AFF\`) active tool states, rounded inspector cards with specular top rims, and native Cocoa titlebar translucency.
+          - **macOS & Stability Fixes**: Fixed NumPy 2.x directory scanning, read-only \`/Applications/MulimgViewer.app\` writable config & cache paths (\`~/Library/Application Support/MulimgViewer/configs\` and \`~/Library/Caches/MulimgViewer/cache_frames\`), Finder/Dock file-open handlers, smooth trackpad scrolling, fast font discovery, and PDF export font fallbacks.
+          - **Verified Installer**: Pure \`arm64\` Mach-O runtime with all bundled Mach-O binaries ad-hoc signed and round-trip verified during CI.
+
+          ### Download & Integrity
+          | Asset | Architecture | Size | SHA-256 |
+          | --- | --- | --- | --- |
+          | \`MulimgViewer-macOS-arm64.dmg\` | Apple Silicon (\`arm64\`) | ${SIZE_HR} | \`${SHA256}\` |
+
+          ### Installation & First Launch (Gatekeeper Notice)
+          1. Double-click \`MulimgViewer-macOS-arm64.dmg\` and drag **MulimgViewer.app** into **Applications**.
+          2. Because this community build is **ad-hoc signed** rather than Apple Developer ID notarized, macOS Gatekeeper may warn on first launch:
+             - **Finder:** Control-click (or Right-click) \`/Applications/MulimgViewer.app\` → **Open** → **Open** (or allow via **System Settings → Privacy & Security → Open Anyway**).
+             - **Terminal:**
+               \`\`\`bash
+               xattr -cr /Applications/MulimgViewer.app
+               open /Applications/MulimgViewer.app
+               \`\`\`
+          3. *(Optional)* Run the built-in self-check on your Mac:
+             \`\`\`bash
+             /Applications/MulimgViewer.app/Contents/MacOS/MulimgViewer --self-check
+             \`\`\`
+          EOF
+
+      - name: Upload DMG workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MulimgViewer-macOS-arm64-${{ github.sha }}
+          path: |
+            dist/desktop/MulimgViewer-macOS-arm64.dmg
+            dist/desktop/MulimgViewer-macOS-arm64.dmg.sha256
+          retention-days: 14
+
+      - name: Create or update GitHub Release
+        if: steps.meta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "MulImgViewerMacOS ${TAG}" \
+              --notes-file dist/desktop/RELEASE_NOTES.md
+            gh release upload "$TAG" \
+              dist/desktop/MulimgViewer-macOS-arm64.dmg \
+              dist/desktop/MulimgViewer-macOS-arm64.dmg.sha256 \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist/desktop/MulimgViewer-macOS-arm64.dmg \
+              dist/desktop/MulimgViewer-macOS-arm64.dmg.sha256 \
+              --title "MulImgViewerMacOS ${TAG}" \
+              --notes-file dist/desktop/RELEASE_NOTES.md \
+              --target "${GITHUB_SHA}"
+          fi
