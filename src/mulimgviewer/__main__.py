@@ -30,7 +30,10 @@ class GuiManager:
 
     def CreateFrame(self, type_):
         global file_name
-        input_path = Path(file_name).parent if file_name else None
+        input_path = None
+        if file_name:
+            candidate = Path(file_name)
+            input_path = candidate if candidate.is_dir() else candidate.parent
         if type_ == 0:
             return MulimgViewer(None, self.UpdateUI, self.get_type, default_path=input_path)
         elif type_ == 1:
@@ -41,6 +44,8 @@ class GuiManager:
 
 class MainAPP(wx.App):
     def OnInit(self):
+        self.SetAppName("MulimgViewer")
+        self.SetAppDisplayName("MulimgViewer")
         self.manager = GuiManager(self.UpdateUI, self.get_type)
         self._last_manual_paths = []
         self.frame = [None, None]
@@ -50,6 +55,32 @@ class MainAPP(wx.App):
         self.SetTopWindow(self.frame[0])
         self.type = 0  # init show MulimgViewer
         return True
+
+    def MacOpenFiles(self, fileNames):
+        """Handle macOS Finder / Dock file & folder open events."""
+        if not fileNames or not self.frame or not self.frame[0]:
+            return
+        frame = self.frame[0]
+        paths = [str(p) for p in fileNames if p]
+        if not paths:
+            return
+        first = Path(paths[0])
+        if first.is_dir():
+            if len(paths) > 1 and all(Path(p).is_dir() for p in paths):
+                frame._open_image_input(paths, 1)
+            else:
+                frame._open_image_input(str(first), 2)
+        elif first.is_file():
+            frame._open_image_input(str(first.parent), 2)
+        frame.Raise()
+
+    def MacOpenFile(self, fileName):
+        self.MacOpenFiles([fileName])
+
+    def MacReopenApp(self):
+        if self.frame and self.frame[0]:
+            self.frame[0].Show(True)
+            self.frame[0].Raise()
 
     def _normalize_paths(self, paths):
         if paths is None:
@@ -78,7 +109,8 @@ class MainAPP(wx.App):
         if video_manager is not None:
             self.video_manager = video_manager
             self.shared_config = shared_config
-            self.frame[1].set_video_manager(self.video_manager, self.shared_config)
+            if self.frame[1]:
+                self.frame[1].set_video_manager(self.video_manager, self.shared_config)
         self.type = type
         self.thread = 4
 
@@ -129,6 +161,7 @@ class MainAPP(wx.App):
             self.frame[1] = None
 
             self.frame[1] = self.manager.CreateFrame(1)
+            self.manager.frameDict[1] = self.frame[1]
 
             paths_to_show = None
             if normalized_input:
@@ -163,7 +196,9 @@ class MainAPP(wx.App):
 
 def main():
     global file_name
-    file_name = sys.argv[1] if len(sys.argv) > 1 else None
+    # Ignore macOS LaunchServices process serial number flags (-psn_0_...)
+    cli_args = [arg for arg in sys.argv[1:] if not arg.startswith("-psn_")]
+    file_name = cli_args[0] if cli_args else None
     app = MainAPP()
     # 调试可打开：
     # wx.lib.inspection.InspectionTool().Show()

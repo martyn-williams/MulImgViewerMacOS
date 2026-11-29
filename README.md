@@ -1,115 +1,148 @@
 <p align="center">
-<a href="https://github.com/nachifur/MulimgViewer" target="_blank">
-<img width="251" height="251" img align="center" alt="multiple images viewer" src="https://user-images.githubusercontent.com/32936898/224470786-d7c590e6-8a0e-4d0e-b897-50906e5eb209.png" />
-</a>
+  <img src="docs/media/macos27-icon.png" width="144" height="144" alt="MulImgViewerMacOS icon">
+</p>
+
+<h1 align="center">MulImgViewerMacOS</h1>
+
+<p align="center">
+  <strong>Native Apple Silicon (M1–M6) multi-image &amp; multi-video comparison viewer with a macOS 27 Liquid Glass UI.</strong>
 </p>
 
 <p align="center">
-<a href="https://github.com/nachifur/MulimgViewer/stargazers" target="_blank">
- <img alt="GitHub stars" src="https://img.shields.io/github/stars/nachifur/MulimgViewer.svg" />
-</a>
-<a href="https://github.com/nachifur/MulimgViewer/releases" target="_blank">
- <img alt="All releases" src="https://img.shields.io/github/downloads/nachifur/MulimgViewer/total.svg" />
-</a>
-<a href="https://www.oscs1024.com/project/oscs/nachifur/MulimgViewer?ref=badge_small" alt="OSCS Status"><img src="https://www.oscs1024.com/platform/badge/nachifur/MulimgViewer.svg?size=small"/></a>
+  <a href="docs/resources/install.md">Install &amp; DMG Guide</a> ·
+  <a href="docs/resources/usage.md">Usage Walkthroughs</a> ·
+  <a href="docs/resources/interface.md">UI &amp; Shortcuts</a> ·
+  <a href="docs/resources/settings.md">Inspector Reference</a> ·
+  <a href="docs/dev/dev.md">Developer &amp; Build Guide</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-# MulimgViewer
+---
 
-[Choose your documentation language](docs/languages.md)
+## Overview
 
-Doc: [**English Doc**](https://mulimgviewer.readthedocs.io/en/) | [**完整官网文档**](https://mulimgviewer.readthedocs.io/zh-cn/) | [**Wiki**](https://github.com/nachifur/MulimgViewer/wiki)
+**MulImgViewerMacOS** is a modernized macOS Apple Silicon edition of [MulimgViewer](https://github.com/nachifur/MulimgViewer) built for comparing multiple image datasets, synchronized video streams, and custom image-processing algorithms side by side.
 
+- **Native Apple Silicon (`arm64`)**: Packaged with a 100% `arm64` Python 3.11 + wxPython Cocoa + FFmpeg + PyAV + Pillow + NumPy 2.x runtime for M1 through M6 MacBook Pro / Mac desktops.
+- **macOS 27 Liquid Glass Interface**:
+  - Live **System / Light / Dark Mode** switching plus **3 Liquid Glass density presets** (`Clear`, `Balanced`, `Tinted`) in the **Appearance** menu.
+  - Floating concentric glass capsule toolbar with 4×-supersampled Retina (`1x`/`2x`) SF-Symbol-inspired monochrome vector icons and macOS Blue (`#007AFF`) active tool accents.
+  - Rounded Liquid Glass inspector cards with crisp hairline borders, specular top rim highlights, and native macOS Cocoa titlebar translucency (`NSAppearance` & `titlebarAppearsTransparent`).
+  - macOS 27 Retina squircle `.icns` app icon (`32px–1024px`).
+- **macOS & Stability Fixes**:
+  - Fixed NumPy 2.x `os.scandir` crash on directory loads and filtered macOS `.DS_Store` / `._*` AppleDouble metadata files.
+  - Read-only `/Applications/MulimgViewer.app` support: configs automatically persist in `~/Library/Application Support/MulimgViewer/configs` and video caches in `~/Library/Caches/MulimgViewer/cache_frames`.
+  - Native Finder/Dock integration (`MacOpenFiles`, `MacReopenApp`, `-psn_*` filtering), smooth trackpad/Magic Mouse scrolling, `Cmd` hotkey parsing, fast macOS font enumeration, and safe `.ttc`/`.otf` PDF export fallbacks.
 
+| Light Mode (Liquid Glass) | Dark Mode (Liquid Glass) |
+| :---: | :---: |
+| ![MulImgViewerMacOS Light Mode](docs/media/macos27-light.png) | ![MulImgViewerMacOS Dark Mode](docs/media/macos27-dark.png) |
 
-Mirror: [**国内gitee镜像项目**](https://gitee.com/nachifur/MulimgViewer) | [**果壳OpenCas镜像项目**](https://github.com/opencas/MulimgViewer)
+---
 
-Link: [**快速入门**](https://mulimgviewer.readthedocs.io/zh-cn/resources/usage.html) | [**下载和安装**](https://mulimgviewer.readthedocs.io/zh-cn/resources/install.html)
+## Quick Start on macOS (Apple Silicon)
 
-如果有一些超链接失效，请通过[issue](https://github.com/nachifur/MulimgViewer/issues/new/choose)反馈。
+### Option 1: Install from `.dmg`
 
-## 介绍
+1. Download `MulimgViewer-macOS-arm64.dmg` from the [Releases](https://github.com/martyn-williams/MulImgViewerMacOS/releases) page (or build it locally with `tools/packaging/build_macos_dmg.py`).
+2. Double-click the `.dmg` and drag **MulimgViewer.app** into **Applications**.
+3. **First Launch (Gatekeeper Notice):** Because community builds are ad-hoc signed rather than Apple Developer ID notarized, macOS may prompt on first launch:
+   - **Finder:** Control-click (or Right-click) `/Applications/MulimgViewer.app` → **Open** → **Open** (or allow in **System Settings → Privacy & Security → Open Anyway**).
+   - **Terminal:**
+     ```bash
+     xattr -cr /Applications/MulimgViewer.app
+     open /Applications/MulimgViewer.app
+     ```
+4. *(Optional)* Verify the bundled runtime, GUI, FFmpeg/FFprobe, PyAV, and PNG/PDF/Excel export pipelines:
+   ```bash
+   /Applications/MulimgViewer.app/Contents/MacOS/MulimgViewer --self-check
+   ```
 
-MulimgViewer**多图像浏览器**，在一个界面显示多个图像，方便图像的比较、筛选。
-- 从多个文件夹加载图像并并排显示
-- 同时放大多个区域
+### Option 2: Run from Source (macOS / Linux / Windows)
 
-![f6](https://user-images.githubusercontent.com/32936898/224470721-c49f0269-70ad-419d-bbd0-f2a8eaa7a453.gif)
+```bash
+git clone git@github.com:martyn-williams/MulImgViewerMacOS.git
+cd MulImgViewerMacOS
+conda env create -f environment.yml
+conda activate mulimgviewer
+# On macOS, install python.app for Cocoa GUI focus:
+conda install -y -c conda-forge python.app
+pythonw MulimgViewer.py
+```
 
-您的star是我开发完善该项目最大的支持！
-qq交流群：945669929
+### Option 3: Build Your Own Apple Silicon `.dmg`
 
-<img width="250" height="355" src="https://user-images.githubusercontent.com/32936898/224470800-84969a8a-f98e-4150-aa05-6b174b404845.jpg"/>
+```bash
+python tools/packaging/build_macos_dmg.py \
+  --runtime-prefix "$CONDA_PREFIX" \
+  --output dist/desktop/MulimgViewer-macOS-arm64.dmg \
+  --verify
+```
 
-## 应用场景
-### 例1：多图像浏览
-浏览202,599张图片的数据库CelebA，需要多长时间？一次显示1000张，只需点击200多次即可完成！
-![f15](https://user-images.githubusercontent.com/32936898/224470768-96eb5aee-8ca0-4903-ab80-d624b7aee691.jpg)
+See [docs/resources/install.md](docs/resources/install.md) and [docs/dev/dev.md](docs/dev/dev.md) for full native macOS and Linux cross-build instructions.
 
-### 例2：并行挑选
+---
 
-**以前**你可能需要在多个窗口打开多个图像，逐个对比，再到文件夹找到对应的图像，复制到别的地方。
+## Core Workflows
 
-**现在**使用MulimgViewer多图像浏览器，输入各个需要对比的目录，**一键保存需要对比的多张图像到本地**！
+### 1. Synchronized Multi-Video Playback
+Compare multiple video streams side by side with frame-accurate stepping, multi-tier caching, and adaptive playback budgets (`Eco`, `Balanced`, `Performance`, `Maximum`).
 
-![Parallel_select](https://user-images.githubusercontent.com/32936898/224470788-799e5141-a8a0-4e4b-b58b-cd61f5446591.jpg)
+![Parallel video playback](docs/media/parallel-playback.gif)
 
-图片并行挑选：`Parallel auto` or `Parallel manual`，关闭`Parallel+Sequential`（默认使用复制，选中`MoveFile`为剪切）。
+### 2. Multi-Frame Strip Comparison
+Enable **Multiple frames per source** and set **Per source** (for example `1,3`) to inspect consecutive frames from each source on a single page.
 
-### 例3：并行放大
+![Consecutive frames per source](docs/media/walkthrough-frames.gif)
 
-MulimgViewer可以轻松的完成纵向与横向的拼接，**支持自动拼接保存，支持并行放大**！
+### 3. Synchronized Multi-Box Magnifier
+Draw one or more magnification boxes on any image to inspect identical regions across every source simultaneously—ideal for paper figures and super-resolution comparisons.
 
-![f7](https://user-images.githubusercontent.com/32936898/224470740-375f42ee-a9d3-4902-b9d4-9945bc84044c.jpg)
+![Synchronized detail magnifier](docs/media/walkthrough-magnifier.gif)
 
-同时支持**任意位置**划框（鼠标左键按住移动），**多框**并行放大（鼠标右键点击，生成新的框）。[详细见](https://mulimgviewer.readthedocs.io/zh_CN/latest/resources/usage.html#id16)
+### 4. Bidirectional Index Table & Excel Export
+Press **F2** to trace any displayed tile back to its original file path or video frame timestamp, jump directly to pages by double-clicking, or export the index to Excel.
 
-![f11](https://user-images.githubusercontent.com/32936898/224470749-46b0507d-b1c8-4418-9429-6874579ffdca.gif)
+![Index table lookup](docs/media/walkthrough-index.gif)
 
-### 例4：成对数据浏览
-MulimgViewer可以方便的进行成对的数据的浏览、比较。[详细见](https://mulimgviewer.readthedocs.io/zh_CN/latest/resources/usage.html#id9)
+### 5. Parallel Sample Picking & Background Export
+Click any position in a parallel grid and press **Cmd+S** / **Ctrl+S** to export stitched comparisons, selected source files, or zoom crops as PNG, JPG, or PDF in the background.
 
-![f8](https://user-images.githubusercontent.com/32936898/224470741-b6466206-6397-4383-a56c-92c601128170.jpg)
+![Parallel sample selection](docs/media/walkthrough-parallel-picks.gif)
 
-### 例5：一键生成论文对比图
-支持显示标题，调整放大框的位置。放大框的位置选择`middle bottom`，建议`🔍️Scale=-1,-1`;如果选择其他位置，自行调节放大倍数，例如：`🔍️Scale=1.5,1.5`。[详细见](https://mulimgviewer.readthedocs.io/zh_CN/latest/resources/usage.html#id19)
+### 6. Custom Algorithm Comparison
+Place Python/Pillow processing kernels under `src/mulimgviewer/src/custom_func/` to view original inputs alongside one or more algorithm outputs in real time.
 
-![f17](https://user-images.githubusercontent.com/32936898/224470773-0917564d-e74c-4f3e-9434-f3cb7d7687de.jpg)
+![Original vs algorithm output](docs/media/walkthrough-algorithm.gif)
 
-显示半张图像。勾选`OneImg`，使用`NumPerimg`控制几张图像合成一张图像。`Gap(x,y)=*,*,0,*,*`消除间距。
+### 7. 1:1 Pixel Detail Comparison Across 4K+ Images
+Hide full frames while keeping **Magnifier** and **Title** enabled at `1,1` scale to compare native-resolution crops across ten or more ultra-high-resolution sources on one screen.
 
-![f18](https://user-images.githubusercontent.com/32936898/224470775-aa84975a-29e4-4d6a-b826-7ffbb4cbbbc6.jpg)
+![Native 1:1 crop comparison](docs/media/walkthrough-sr-detail.gif)
 
-### 例6：支持远程挂载目录图片浏览
-将远程服务器的目录挂载后，在MulimgViewer中选择目录即可，完成图片浏览。
-1. Ubuntu: 使用ubuntu的文件管理器`nautilus`，stfp://10.8.0.4连接到服务器。
+---
 
-<img width="500" height="200" src="https://user-images.githubusercontent.com/32936898/224470743-2c3b25e2-9835-4324-812d-17d6088abdc0.jpg"/>
+## Documentation
 
-2. win10: 安装WinFsp和[SSHFS-Win](https://github.com/billziss-gh/sshfs-win)之后，文件资源管理器中填写远程服务器ip，例如：`\\sshfs\user@ip!port`
+| Guide | Description |
+| --- | --- |
+| [Installation & DMG Packaging](docs/resources/install.md) | Installing on Apple Silicon macOS, Gatekeeper notes, source setup, and self-checks |
+| [Usage Walkthroughs](docs/resources/usage.md) | Step-by-step guides for video comparison, magnifiers, selection, and algorithms |
+| [Interface, Appearance & Shortcuts](docs/resources/interface.md) | macOS 27 Liquid Glass toolbar, Appearance menu, trackpad gestures, and hotkeys |
+| [Inspector Settings Reference](docs/resources/settings.md) | Detailed parameter reference for every sidebar section |
+| [Tips & Large Images](docs/resources/large-images.md) | Sample alignment, multi-video timestamps, memory budgets, and 1:1 SR comparisons |
+| [Developer Guide](docs/dev/dev.md) | Codebase map, custom algorithm API, regression suite, and DMG builder internals |
+| [Release Guide](docs/dev/release.md) | Versioning, testing, and publishing releases |
 
-<img width="500" height="200" src="https://user-images.githubusercontent.com/32936898/224470772-7282bfaf-702c-4f95-a388-8d9db4f51e39.jpg"/>
+---
 
-### 例7：支持点按旋转
+## Credits & License
 
-显示多张图片的同时，鼠标左键点击即可完成图片旋转。
+**MulImgViewerMacOS** is derived from [nachifur/MulimgViewer](https://github.com/nachifur/MulimgViewer) by Jiawei Liu and contributors, redistributed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) and [docs/misc/acknowledgements.md](docs/misc/acknowledgements.md).
 
-![f10](https://user-images.githubusercontent.com/32936898/224470746-39609e38-b610-4254-baf5-3ad4385f9171.gif)
+If you use MulimgViewer in academic research, please cite the original upstream project:
 
-### 例8：批量化resize图片
-利用自动保存功能，可以实现批量化resize图片。
-操作：
-1. 输入模式选择：Sequential，选择输入文件夹
-2. 选择保存文件的输出目录
-3. 勾选自动保存`AutoSaveAll`
-4. 设置`TruthResolution`为固定的大小，例如：`256,256`
-5. 点击保存💾️
-
-## 引用
-
-如果您在研究中使用此项目，请使用以下BibTeX条目。
-
-```bib
+```bibtex
 @software{MulimgViewer,
   author  = {Liu, Jiawei},
   license = {GPL-3},
@@ -117,16 +150,3 @@ MulimgViewer可以方便的进行成对的数据的浏览、比较。[详细见]
   url     = {https://github.com/nachifur/MulimgViewer}
 }
 ```
-
-## 使用条款
-**许可证**
-
-GPL-3.0 License：https://www.gnu.org/licenses/gpl-3.0.en.html
-
-**额外条款**
-
-- 允许个人使用
-- 商业使用请联系 - liujiawei18@mails.ucas.ac.cn.
-## Star 历史
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=nachifur/MulimgViewer&type=Date)](https://star-history.dera.page/#nachifur/MulimgViewer&Date)

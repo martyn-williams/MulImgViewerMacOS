@@ -104,7 +104,7 @@ class ImgData():
         else:
             if self.video_mode:
                 self.img_num_list = self.video_num_list
-                self.img_num = max(self.img_num_list)
+                self.img_num = max(self.img_num_list, default=0)
             else:
                 self.img_num = len(self.name_list)
         self._status_source_index = ImageSourceIndex(self) if not video_mode else None
@@ -127,11 +127,11 @@ class ImgData():
                             for path in cwd.iterdir() if cwd.is_dir() and path.is_dir()]
             if len(self.path_list) == 0:
                 self.path_list = [self.input_path]
-            self.path_list = np.sort(self.path_list)
+            self.path_list = sorted(str(p) for p in self.path_list)
             self.name_list = self.get_name_list()
         elif self.type == 1:
             # one_dir_mul_dir_manual
-            self.path_list = [path
+            self.path_list = [str(path)
                             for path in self.input_path if Path(path).is_dir()]
             if len(self.path_list) != 0:
                 self.name_list = self.get_name_list()
@@ -139,8 +139,8 @@ class ImgData():
                 self.name_list = []
         elif self.type == 2:
             # one_dir_mul_img
-            self.path_list = [self.input_path]
-            self.path_list = np.sort(self.path_list)
+            self.path_list = [str(self.input_path)]
+            self.path_list = sorted(self.path_list)
             self.name_list = self.get_name_list()
 
         elif self.type == 3:
@@ -210,14 +210,16 @@ class ImgData():
         for path_ in self.path_list:
             # DirEntry exposes the directory listing's file type on Windows
             # and most Unix filesystems. Avoid allocating a Path per name.
-            with os.scandir(path_) as listing:
+            with os.scandir(str(path_)) as listing:
                 sample = list(islice(listing, 101))
                 self.dataset_mode = len(sample) > 100
                 if self.dataset_mode:
-                    output.append([entry.name for entry in chain(sample, listing)])
+                    output.append([entry.name for entry in chain(sample, listing)
+                                   if not entry.name.startswith('.') and entry.name != 'Thumbs.db'])
                 else:
-                    output.append(np.sort([entry.name for entry in sample
-                                           if entry.is_file() and Path(entry.name).suffix.lower() in self.format_group]))
+                    output.append(sorted([entry.name for entry in sample
+                                          if entry.is_file() and not entry.name.startswith('._')
+                                          and Path(entry.name).suffix.lower() in self.format_group]))
             if not self.parallel_to_sequential:
                 if i == 0:
                     break

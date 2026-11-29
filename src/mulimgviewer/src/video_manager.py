@@ -275,7 +275,8 @@ class VideoManager:
         self._owner = weakref.ref(owner)
         self.shared_config = shared_config
         self.ImgManager = ImgManager
-        self.cache_dir = Path("cache_frames")
+        from .utils import get_user_cache_dir
+        self.cache_dir = get_user_cache_dir()
         # 新增：磁盘缓存目录
         self.disk_cache_dir = self.cache_dir / "composed" / "frames"
         self.disk_cache_dir.mkdir(parents=True, exist_ok=True)
@@ -2073,7 +2074,10 @@ class VideoManager:
         return self._run_window_stitch_impl(batch,sources,token,plan)
 
     def _run_window_stitch_async(self,batch,sources,token,plan):
-        processing=self._ui().image_pipeline.processing
+        ui = self._ui()
+        if ui is None:
+            raise RuntimeError('Viewer window closed')
+        processing=ui.image_pipeline.processing
         return processing.scheduler.start(self._run_window_stitch_steps,batch,sources,token,plan,
             priority=lambda:processing._image_priority('video',batch))
 
@@ -3086,8 +3090,9 @@ class VideoManager:
                 selected_path = dlg.GetPath()
                 self._selection_input=selected_path
                 for root, dirs, files in os.walk(selected_path):
-                    for file in files:
-                        if file.lower().endswith(self.VIDEO_EXTENSIONS):
+                    dirs.sort()
+                    for file in sorted(files):
+                        if not file.startswith('._') and file.lower().endswith(self.VIDEO_EXTENSIONS):
                             video_paths.append(os.path.join(root, file))
 
             elif selection_type == 0:
@@ -3104,11 +3109,15 @@ class VideoManager:
     def select_video(self, type=0, paths=None):
         '''Shared initialization flow across selection modes.'''
         wildcard=tr('Video files')+'|'+';'.join('*'+suffix for suffix in self.VIDEO_EXTENSIONS)
+        parent = self._ui()
+        dlg = None
         if type==1:
-            dlg=wx.DirDialog(None,tr('Select folder containing videos'),style=wx.DD_DEFAULT_STYLE)
+            dlg=wx.DirDialog(parent,tr('Select folder containing videos'),style=wx.DD_DEFAULT_STYLE)
         elif type==0:
-            dlg=wx.FileDialog(None,tr('Choose video file'),'','',wildcard,wx.FD_OPEN|wx.FD_FILE_MUST_EXIST)
-        candidates=list(paths if paths is not None else self.shared_config.real_video_path) if type==-1 else self.collect_video_paths(dlg,type)
+            dlg=wx.FileDialog(parent,tr('Choose video file'),'','',wildcard,wx.FD_OPEN|wx.FD_FILE_MUST_EXIST)
+        elif type==2:
+            dlg=wx.FileDialog(parent,tr('Choose video files'),'','',wildcard,wx.FD_OPEN|wx.FD_FILE_MUST_EXIST|wx.FD_MULTIPLE)
+        candidates=list(paths if paths is not None else self.shared_config.real_video_path) if type==-1 else (self.collect_video_paths(dlg,type) if dlg is not None else [])
         if type!=-1 and getattr(self,'_selection_cancelled',False):
             ui=self._ui()
             if ui is not None and hasattr(ui,'_show_input_status'):ui._show_input_status('Input selection cancelled','Cancelled')

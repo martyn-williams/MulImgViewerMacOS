@@ -3,6 +3,7 @@ import json
 import wx
 
 from .localization import tr
+from .macos_theme import get_palette, make_ui_font
 from .resources import positive_cache_integer
 
 
@@ -29,12 +30,23 @@ class SettingsSection(wx.Panel):
         self._collapsed=not self._content.IsShown()
         self._title=self._header.GetLabel()
         self.SetName(self._title.replace('&&','&'))
-        font=self._header.GetFont();font.MakeBold();self._header.SetFont(font)
+        font=make_ui_font(delta=-1 if wx.Platform!='__WXMAC__' else 0,bold=True,base_window=self)
+        self._header.SetFont(font)
+        # Apply refined compact UI font to sidebar card controls for crisp macOS 27 density.
+        body_font=make_ui_font(delta=-1 if wx.Platform!='__WXMAC__' else 0,base_window=self)
+        for child in self._content.GetChildren():
+            if isinstance(child,(wx.StaticText,wx.CheckBox,wx.TextCtrl,wx.Choice,wx.Button)):
+                child.SetFont(body_font)
+                child.InvalidateBestSize()
+        self._content.InvalidateBestSize()
+        self.InvalidateBestSize()
         self._header.Bind(wx.EVT_ENTER_WINDOW,self._enter_header)
         self._header.Bind(wx.EVT_LEAVE_WINDOW,self._leave_header)
         self._header.Bind(wx.EVT_SET_FOCUS,self._focus_header)
         self._header.Bind(wx.EVT_KILL_FOCUS,self._blur_header)
         self.Bind(wx.EVT_SYS_COLOUR_CHANGED,self._theme_changed)
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self.Bind(wx.EVT_PAINT,self._on_paint)
         self._update_caption()
         self._style()
 
@@ -42,17 +54,69 @@ class SettingsSection(wx.Panel):
     def _blend(base,ink,amount):
         return wx.Colour(*(round(a*(1-amount)+b*amount) for a,b in zip(base.Get()[:3],ink.Get()[:3])))
 
+    def _on_paint(self,event):
+        pal=get_palette()
+        dc=wx.AutoBufferedPaintDC(self)
+        w,h=self.GetClientSize()
+        dc.SetBackground(wx.Brush(pal['sidebar_bg']))
+        dc.Clear()
+        if w<=2 or h<=2:
+            return
+        gc=wx.GraphicsContext.Create(dc)
+        if gc is None:
+            return
+        border=pal['accent'] if self._focused else pal['card_border']
+        header_fill=(pal['card_header_focus'] if self._focused else
+                     pal['card_header_hover'] if self._hover else pal['card_header'])
+        radius=min(10.0,h/2.0)
+        # Outer rounded Liquid Glass card surface
+        gc.SetBrush(gc.CreateBrush(wx.Brush(pal['card_bg'])))
+        gc.SetPen(gc.CreatePen(wx.GraphicsPenInfo(border).Width(1.0)))
+        gc.DrawRoundedRectangle(0.5,0.5,w-1.0,h-1.0,radius)
+        # Tinted header strip (visible natively through borderless NSButton on macOS too)
+        if self._header is not None:
+            hh=max(1,self._header.GetSize().height+2)
+            gc.SetBrush(gc.CreateBrush(wx.Brush(header_fill)))
+            gc.SetPen(wx.NullGraphicsPen)
+            gc.DrawRoundedRectangle(1.0,1.0,max(1.0,w-2.0),min(h-2.0,hh),max(1.0,radius-1.0))
+        # Subtle top specular rim highlight (macOS 27 Liquid Glass depth)
+        gc.SetPen(gc.CreatePen(wx.GraphicsPenInfo(pal['card_specular']).Width(1.0)))
+        gc.StrokeLine(radius,1.0,max(radius,w-radius),1.0)
+        del gc
+
     def _style(self):
-        base=wx.SystemSettings.GetColour(wx.SYS_COLOUR_3DFACE)
-        ink=wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNTEXT)
-        border=(wx.SystemSettings.GetColour(wx.SYS_COLOUR_HIGHLIGHT) if self._focused else self._blend(base,ink,.13))
+        if self._header is None or self._content is None:
+            return
+        pal=get_palette()
+        border=pal['accent'] if self._focused else pal['card_border']
+        header_bg=(pal['card_header_focus'] if self._focused else
+                   pal['card_header_hover'] if self._hover else pal['card_header'])
+        card_bg=pal['card_bg']
+        ink=pal['text_primary']
         self.SetBackgroundColour(border)
-        self._content.SetBackgroundColour(base)
+        self._content.SetBackgroundColour(card_bg)
         for child in self._content.GetChildren():
-            if isinstance(child,(wx.StaticText,wx.CheckBox,wx.Slider)):child.SetBackgroundColour(base)
-        self._header.SetBackgroundColour(self._blend(base,ink,.055 if self._hover or self._focused else .025))
+            if isinstance(child,(wx.StaticText,wx.CheckBox)):
+                child.SetForegroundColour(ink)
+                if wx.Platform!='__WXMAC__':
+                    child.SetBackgroundColour(card_bg)
+            elif isinstance(child,wx.Slider):
+                if wx.Platform!='__WXMAC__':
+                    child.SetBackgroundColour(card_bg)
+            elif isinstance(child,(wx.TextCtrl,wx.Choice)):
+                if wx.Platform!='__WXMAC__':
+                    child.SetBackgroundColour(pal['input_bg'])
+                    child.SetForegroundColour(pal['input_fg'])
+                if hasattr(child,'_cache_input_background'):
+                    child._cache_input_background=child.GetBackgroundColour()
+            elif isinstance(child,wx.Button):
+                if wx.Platform!='__WXMAC__':
+                    child.SetBackgroundColour(pal['btn_bg'])
+                    child.SetForegroundColour(ink)
+        if wx.Platform!='__WXMAC__':
+            self._header.SetBackgroundColour(header_bg)
         self._header.SetForegroundColour(ink)
-        self.Refresh(False);self._header.Refresh(False)
+        self.Refresh(False);self._header.Refresh(False);self._content.Refresh(False)
 
     def _update_caption(self):
         arrow='\u25b8' if self._collapsed else '\u25be'
@@ -214,6 +278,9 @@ class SettingsPanelMixin:
 
     # Sidebar width and sash events
     def _initialize_sidebar_layout(self):
+        for section in self._settings_sections().values():
+            if isinstance(section, SettingsSection):
+                section.Initialise()
         self._sidebar_ready=False
         self._sidebar_applying=False
         self._sidebar_layout_pending=False

@@ -52,10 +52,10 @@ email = "1476879092@qq.com"
 text = "GPL v3"
 
 [project.urls]
-Homepage = "https://mulimgviewer.readthedocs.io"
-Download = "https://github.com/nachifur/mulimgviewer/releases"
-"Bug Report" = "https://github.com/nachifur/mulimgviewer/issues"
-Source = "https://github.com/nachifur/mulimgviewer"
+Homepage = "https://github.com/martyn-williams/MulImgViewerMacOS"
+Download = "https://github.com/martyn-williams/MulImgViewerMacOS/releases"
+"Bug Report" = "https://github.com/martyn-williams/MulImgViewerMacOS/issues"
+Source = "https://github.com/martyn-williams/MulImgViewerMacOS"
 
 [project.gui-scripts]
 mulimgviewer = "mulimgviewer.__main__:main"

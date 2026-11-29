@@ -12,7 +12,7 @@ from . import localization
 from .image_encoding import LEGACY_TO_CURRENT, ORDER
 from .path_select import on_video_mode_change
 from .render_layout import normalize_gaps
-from .utils import get_resource_path
+from .utils import get_resource_path, get_user_config_dir
 
 
 ALIASES = {'show_unit': 'show_original_panel', 'm_checkBox33': 'video_mode', 'row_col12': 'cache_frames',
@@ -263,6 +263,18 @@ class ConfigurationMixin:
             w = int(window_state["w"])
             h = int(window_state["h"])
             maximized = bool(window_state.get("maximized", False))
+            if wx.Display.GetCount():
+                rect = wx.Rect(x, y, max(480, w), max(320, h))
+                areas = [wx.Display(i).GetClientArea() for i in range(wx.Display.GetCount())]
+                if not any(area.Intersects(rect) for area in areas):
+                    area = areas[0]
+                    w = min(max(480, w), area.width)
+                    h = min(max(320, h), area.height)
+                    x = area.x + max(0, (area.width - w) // 2)
+                    y = area.y + max(0, (area.height - h) // 2)
+                else:
+                    containing = next((a for a in areas if a.Intersects(rect)), areas[0])
+                    y = max(containing.y, y)
             self.SetSize((w, h))
             self.SetPosition((x, y))
             self._normal_window_pos = (x, y)
@@ -300,6 +312,8 @@ class ConfigurationMixin:
         modifier_map = {
             "CTRL": wx.ACCEL_CTRL,
             "CONTROL": wx.ACCEL_CTRL,
+            "CMD": wx.ACCEL_CMD,
+            "COMMAND": wx.ACCEL_CMD,
             "ALT": wx.ACCEL_ALT,
             "SHIFT": wx.ACCEL_SHIFT,
         }
@@ -432,8 +446,11 @@ class ConfigurationMixin:
         self._sync_accelerator_focus()
 
 
+    def _config_directory(self):
+        return get_user_config_dir(get_resource_path(str(Path("configs"))))
+
     def _configuration_files(self):
-        directory = Path(get_resource_path(str(Path("configs"))))
+        directory = self._config_directory()
         self.output_config_path = directory / "session_config.json"
         self.ImgManager.exif_config_path = self.output_config_path
         return synchronize(directory, self._gui_config_defaults, self.get_default_hotkeys(),
@@ -468,7 +485,7 @@ class ConfigurationMixin:
 
     def save_configuration(self, event):
         current = self._capture_configuration()
-        write_config(Path(get_resource_path(str(Path("configs")))) / "userdef_config.json", current)
+        write_config(self._config_directory() / "userdef_config.json", current)
 
 
     def load_configuration(self, event, config_name="userdef_config.json"):
@@ -479,7 +496,7 @@ class ConfigurationMixin:
             full_config = baseline
         else:
             full_config = merge_missing(read_config(
-                Path(get_resource_path(str(Path("configs")))) / config_name), baseline)
+                self._config_directory() / config_name), baseline)
         for name, control in self._config_controls.items():
             # Reset first so invalid values cannot inherit a previous session's UI.
             apply_value(name, control, self._gui_config_defaults[name])
@@ -513,7 +530,7 @@ class ConfigurationMixin:
 
 
     def _initialize_configuration_paths(self):
-        self.output_config_path = Path(get_resource_path(str(Path("configs")))) / "session_config.json"
+        self.output_config_path = self._config_directory() / "session_config.json"
         self.ImgManager.exif_config_path = self.output_config_path
 
     def _initialize_hotkeys(self):

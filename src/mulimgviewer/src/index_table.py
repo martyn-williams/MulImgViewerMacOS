@@ -535,6 +535,7 @@ def write_index_xlsx(path, model, view, cancelled=lambda:False, cache_states=Non
 
 # Index window and user interactions
 from .localization import bind_window, tr
+from .macos_theme import apply_auxiliary_theme
 
 
 class IndexTable(IndexTableGui):
@@ -562,7 +563,9 @@ class IndexTable(IndexTableGui):
         self._probe_timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER,self._probe_visible,self._probe_timer)
         self._probe_timer.Start(500)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, lambda e: (apply_auxiliary_theme(self), e.Skip()))
         bind_window(self)
+        apply_auxiliary_theme(self)
         self.Show(show)
         if auto_export and out_path_str:
             self._export(Path(out_path_str)/export_filename(0,catalog.video),view=0)

@@ -1,4 +1,5 @@
 """Application GUI composition, image browsing and shared viewer event coordination."""
+import json
 import platform
 import threading
 from pathlib import Path
@@ -11,12 +12,18 @@ from ..gui.main_gui import MulimgViewerGui
 from .. import __version__ as VERSION
 from . import localization
 from .localization import tr
+from .macos_theme import (
+    apply_main_theme,
+    install_appearance_menu,
+    sync_play_button_icon,
+    sync_tool_toggle_icons,
+)
 from .about import About
 from .index_table import IndexCatalog, IndexTable
 from .render_layout import normalize_gaps
 from .custom_func.main import get_available_algorithms
 from .custom_func.runtime import capture_algorithms, compiled_source, AlgorithmSession
-from .utils import MyTestEvent, get_resource_path
+from .utils import MyTestEvent, get_resource_path, get_user_cache_dir
 from .utils_img import ImgManager
 from .canvas import TiledImageCanvas, tiled_display
 from .resources import resource_budget, positive_cache_integer
@@ -56,7 +63,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
 
     def __init__(self, parent, UpdateUI, get_type, default_path=None):
         # No decoder, image pipeline or cache writer exists yet.
-        clear_cache_on_startup(Path.cwd() / 'cache_frames')
+        clear_cache_on_startup(get_user_cache_dir())
         self.shared_config = SharedConfig()
         super().__init__(parent)
         try:
@@ -152,6 +159,9 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
         self.refresh_algorithm_list()
         self._initialize_settings_panels()
         localization.install_language_menu(self)
+        install_appearance_menu(self)
+        apply_main_theme(self)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, lambda e: (apply_main_theme(self), e.Skip()))
         self._capture_configuration_defaults()
 
         # open default path
@@ -266,7 +276,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                 #   TE_PROCESS_ENTER, 否则 EVT_TEXT_ENTER 永远不触发。
                 #   有了它, 输入框里按回车就等于"改好了", 不用再点别处失焦。
                 try:
-                    field.SetStyle(field.GetStyle() | wx.TE_PROCESS_ENTER)
+                    field.SetWindowStyleFlag(field.GetWindowStyleFlag() | wx.TE_PROCESS_ENTER)
                     field.Bind(wx.EVT_TEXT_ENTER, self.on_video_field_enter)
                 except Exception:
                     pass
@@ -780,7 +790,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
 
     def check_version(self):
         t1 = threading.Thread(target=self.run, args=())
-        t1.setDaemon(True)
+        t1.daemon = True
         t1.start()
 
     def run(self):
@@ -794,8 +804,11 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
             if resp.status_code == 200:
                 output = resp.json()
                 published = output["tag_name"].lstrip("v").split(".")
+                current_parts = [p for p in str(self.version).lstrip("v").split(".")[:3] if p.isdecimal()]
                 if (len(published) == 3 and all(part.isdecimal() for part in published)
-                        and tuple(map(int, published)) > tuple(map(int, self.version.split(".")))):
+                        and len(current_parts) == 3
+                        and tuple(map(int, published)) > tuple(map(int, current_parts))
+                        and not getattr(self, "_is_closing", False)):
                     evt = MyTestEvent(self.myEVT_MY_TEST)
                     evt.SetEventArgs(output["tag_name"])
                     wx.PostEvent(self, evt)
@@ -892,12 +905,40 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
             ]
             font_items = self._collect_font_items_from_dirs(font_dirs)
         elif sys_platform.find("Darwin") >= 0:
-            font_dirs = [
-                Path("/System/Library/Fonts"),
-                Path("/Library/Fonts"),
-                Path.home() / "Library" / "Fonts",
+            # Fast, reliable font discovery on macOS: include bundled TTFs first (always
+            # compatible with Pillow + ReportLab PDF), then curated system & user fonts
+            # without blocking startup by parsing hundreds of huge/internal system TTCs.
+            bundled_dir = Path(get_resource_path(str(Path("font") / "using")))
+            bundled_items = self._collect_font_items_from_dirs([bundled_dir]) if bundled_dir.is_dir() else []
+            preferred_system = [
+                Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+                Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+                Path("/System/Library/Fonts/Supplemental/Times New Roman.ttf"),
+                Path("/System/Library/Fonts/Supplemental/Georgia.ttf"),
+                Path("/System/Library/Fonts/Supplemental/Courier New.ttf"),
+                Path("/System/Library/Fonts/Helvetica.ttc"),
+                Path("/System/Library/Fonts/HelveticaNeue.ttc"),
+                Path("/System/Library/Fonts/Menlo.ttc"),
+                Path("/System/Library/Fonts/SFNS.ttf"),
+                Path("/System/Library/Fonts/PingFang.ttc"),
             ]
-            font_items = self._collect_font_items_from_dirs(font_dirs)
+            seen_names = {name.lower() for name, _ in bundled_items}
+            seen_paths = {p.lower() for _, p in bundled_items}
+            sys_items = []
+            for fp in preferred_system:
+                if fp.is_file() and str(fp).lower() not in seen_paths:
+                    name = self._get_system_font_display_name(fp)
+                    if name and name.lower() not in seen_names:
+                        seen_names.add(name.lower())
+                        seen_paths.add(str(fp).lower())
+                        sys_items.append((name, str(fp)))
+            for user_dir in (Path("/Library/Fonts"), Path.home() / "Library" / "Fonts"):
+                for name, p in self._collect_font_items_from_dirs([user_dir]):
+                    if name.startswith(".") or name.lower() in seen_names:
+                        continue
+                    seen_names.add(name.lower())
+                    sys_items.append((name, p))
+            font_items = bundled_items + sorted(sys_items, key=lambda item: item[0].lower())
         if font_items:
             for display_name, _ in font_items:
                 self.title_font.Append(display_name)
@@ -1007,7 +1048,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
             # Initialize the image stitch pool
             self._init_image_stitch_executor()
 
-            dlg = wx.DirDialog(None, tr("Parallel auto choose input dir"), "",
+            dlg = wx.DirDialog(self, tr("Parallel auto choose input dir"), "",
                            wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST)
             try:
                 if dlg.ShowModal() != wx.ID_OK:
@@ -1137,7 +1178,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                 except Exception:
                     pass
                 try:
-                    self.right_arrow_button1.SetLabel("▶")
+                    sync_play_button_icon(self)
                 except Exception:
                     pass
             return
@@ -1371,7 +1412,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
             # Initialize the image stitch pool
             self._init_image_stitch_executor()
 
-            dlg = wx.DirDialog(None, tr("Choose input dir"), "",
+            dlg = wx.DirDialog(self, tr("Choose input dir"), "",
                                wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST)
 
             try:
@@ -1401,8 +1442,8 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
     def onefilelist(self, event=None):
         self.SetStatusText_(["Choose the File List", "", "", "-1"])
         self._init_image_stitch_executor()
-        wildcard = "List file (*.txt; *.csv)|*.txt; *.csv|All files (*.*)|*.*"
-        dlg = wx.FileDialog(None, tr("Choose the File List"), "", "", wildcard,
+        wildcard = "List file (*.txt;*.csv)|*.txt;*.csv|All files (*.*)|*.*"
+        dlg = wx.FileDialog(self, tr("Choose the File List"), "", "", wildcard,
                             wx.FD_DEFAULT_STYLE | wx.FD_FILE_MUST_EXIST)
         try:
             if dlg.ShowModal() != wx.ID_OK:
@@ -1422,25 +1463,26 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
         # Initialize the image stitch pool
         self._init_image_stitch_executor()
 
-        wildcard = "List file (*.txt;)|*.txt;|" \
-            "All files (*.*)|*.*"
-        dlg = wx.FileDialog(None, tr("choose the Images List"), "", "",
+        wildcard = "List file (*.txt)|*.txt|All files (*.*)|*.*"
+        dlg = wx.FileDialog(self, tr("choose the Images List"), "", "",
                             wildcard, wx.FD_DEFAULT_STYLE | wx.FD_FILE_MUST_EXIST)
-
-        if dlg.ShowModal() == wx.ID_OK:
-            listing = Path(dlg.GetPath())
-            try:
-                contents = listing.read_text(encoding="utf-8-sig")
-            except UnicodeDecodeError:
-                # Older lists were written using the local system encoding.
-                contents = listing.read_text()
-            input_path = [line for line in contents.splitlines() if line.strip()]
-            self.ImgManager.init(
-                input_path, type=1, parallel_to_sequential=self.parallel_to_sequential.Value)
-            self.show_img_init()
-            self.ImgManager.set_action_count(0)
-            self.show_img()
-            self.choice_input_mode.SetSelection(2)
+        try:
+            if dlg.ShowModal() == wx.ID_OK:
+                listing = Path(dlg.GetPath())
+                try:
+                    contents = listing.read_text(encoding="utf-8-sig")
+                except UnicodeDecodeError:
+                    # Older lists were written using the local system encoding.
+                    contents = listing.read_text()
+                input_path = [line for line in contents.splitlines() if line.strip()]
+                self.ImgManager.init(
+                    input_path, type=1, parallel_to_sequential=self.parallel_to_sequential.Value)
+                self.show_img_init()
+                self.ImgManager.set_action_count(0)
+                self.show_img()
+                self.choice_input_mode.SetSelection(2)
+        finally:
+            dlg.Destroy()
 
     def save_flist_parallel_manual(self, event):
         if self.out_path_str == "":
@@ -1458,13 +1500,13 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                     ["-1", "-1", "Save" + str(Path(self.out_path_str)/"input_flist_parallel_manual.txt")+" success!", "-1"])
 
     def out_path(self, event):
-        dlg = wx.DirDialog(None, tr("Choose output dir"), "",
+        dlg = wx.DirDialog(self, tr("Choose output dir"), "",
                         wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST)
-
-        if dlg.ShowModal() == wx.ID_OK:
-            self._set_output_directory(dlg.GetPath())
-
-        dlg.Destroy()
+        try:
+            if dlg.ShowModal() == wx.ID_OK:
+                self._set_output_directory(dlg.GetPath())
+        finally:
+            dlg.Destroy()
 
     def colour_change(self, event):
         c = self.colourPicker_gap.GetColour()
@@ -1480,14 +1522,20 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
 
     def delete_box(self, event):
         if self.select_img_box.Value:
-            if self.box_id != -1:
-                self.xy_magnifier.pop(self.box_id)
+            if 0 <= self.box_id < len(self.xy_magnifier):
+                deleted = self.box_id
+                self.xy_magnifier.pop(deleted)
+                if 0 <= deleted < len(self.color_list):
+                    self.color_list.pop(deleted)
+                self.box_id = -1
                 self._invalidate_render_cache()
                 self.refresh(event)
                 self.SetStatusText_(
-                    ["delete "+str(self.box_id)+"-th box",  "-1", "-1", "-1"])
+                    ["delete "+str(deleted)+"-th box",  "-1", "-1", "-1"])
         else:
             self.xy_magnifier = []
+            self.color_list = []
+            self.box_id = -1
             self._invalidate_render_cache()
             self.refresh(event)
             self.SetStatusText_(["delete all box",  "-1", "-1", "-1"])
@@ -1575,7 +1623,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                     self.position[0]*self.Uint[0], self.position[1]*self.Uint[1])
             else:
                 self.scrolledWindow_img.Scroll(
-                    self.position[0]*self.Uint[0], size[0])
+                    size[0], self.position[1]*self.Uint[1])
         self.SetStatusText_(["Right",  "-1", "-1", "-1"])
 
     def left_img(self, event):
@@ -1733,8 +1781,10 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
         self.SetStatusText_([str(x)+","+str(y)+"/"+str(RGBA), "-1", "-1", "-1"])
 
     def img_left_release(self, event):
-        if self.magnifier.Value != False:
+        if self.magnifier.Value != False and self.start_flag == 1:
             self.start_flag = 0
+            if not len(getattr(self.ImgManager, 'xy_grid', [])):
+                return
 
             id = self.get_img_id_from_point([self.x_0, self.y_0])
             xy_grid = self.ImgManager.xy_grid[id]
@@ -1759,6 +1809,9 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                 self.refresh(event)
 
     def img_right_click(self, event):
+        if not len(getattr(self.ImgManager, 'xy_grid', [])):
+            self.on_right_click(event)
+            return
         x, y = event.GetPosition()
         id = self.get_img_id_from_point([x, y])
         if hasattr(self.ImgManager, '_show_all_func_enabled') and self.ImgManager._show_all_func_enabled:
@@ -1786,7 +1839,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
 
         if self.select_img_box.Value:
             # move box
-            if self.box_id != -1:
+            if 0 <= self.box_id < len(self.xy_magnifier):
                 show_scale = self.show_scale.GetLineText(0).split(',')
                 show_scale = [float(x) for x in show_scale]
                 points = self.move_box_point(x, y, show_scale)
@@ -1811,7 +1864,6 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                 self._invalidate_render_cache()
                 self.refresh(event)
                 self.SetStatusText_(["Magnifier", "-1", "-1", "-1"])
-        self.on_right_click(event)
 
     def on_right_click(self, event):
         # Right-click Menu​
@@ -1901,13 +1953,17 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                 delete_box_id = wx.Window.NewControlId()
                 box_menu.Append(delete_box_id, tr("Delete box {box}").format(box=self.box_id))
                 def delete_specific_box(evt):
-                    if self.select_img_box.Value and self.box_id != -1:
-                        self.xy_magnifier.pop(self.box_id)
+                    if self.select_img_box.Value and 0 <= self.box_id < len(self.xy_magnifier):
+                        deleted = self.box_id
+                        self.xy_magnifier.pop(deleted)
+                        if 0 <= deleted < len(self.color_list):
+                            self.color_list.pop(deleted)
+                        self.box_id = -1
                         if len(self.xy_magnifier) == 0:
                             self.box_position.SetSelection(0)
                         self._invalidate_render_cache()
                         self.refresh(evt)
-                        self.SetStatusText_([tr("Delete box {box}").format(box=self.box_id), "-1", "-1", "-1"])
+                        self.SetStatusText_([tr("Delete box {box}").format(box=deleted), "-1", "-1", "-1"])
                 box_menu.Bind(wx.EVT_MENU, delete_specific_box, id=delete_box_id)
             menu.AppendSubMenu(box_menu, tr("Selection box") + (f" ({self.box_id})" if self.box_id != -1 else ""))
 
@@ -2000,16 +2056,20 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
 
     def img_wheel(self, event):
         # https://wxpython.org/Phoenix/docs/html/wx.MouseEvent.html
+        ctrl_down = bool(self.key_status["ctrl"] == 1 or event.ControlDown() or event.CmdDown())
+        shift_down = bool(self.shift_pressed or event.ShiftDown())
+        delta = event.GetWheelDelta()
+        rotation = event.GetWheelRotation()
 
-        # zoom
+        # zoom (supports both standard mice with delta>=120 and macOS trackpads with delta>0)
         i_cur = 0
         status_toggle = [self.magnifier, self.rotation, self.flip]
-        if status_toggle[i_cur].Value and self.key_status["ctrl"] == 1:
-            if event.GetWheelDelta() >= 120:
+        if status_toggle[i_cur].Value and ctrl_down:
+            if delta > 0 and rotation != 0:
                 speed = self.get_speed(name="scale")
                 self.adjust_show_scale_proportion()  # adjust show_scale_proportion
                 # set show_scale
-                if event.GetWheelRotation() > 0:
+                if rotation > 0:
                     self.show_scale_proportion = self.show_scale_proportion+speed
                 else:
                     self.show_scale_proportion = self.show_scale_proportion-speed
@@ -2025,28 +2085,32 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
                     round(show_scale[0], 2))+","+str(round(show_scale[1], 2))
 
                 self.refresh(event)
-            else:
-                pass
-        else:
-            pass
+                return
+
+        # On macOS, let native trackpad momentum/pixel scrolling handle normal scroll smoothly
+        if sys.platform == "darwin" and not ctrl_down and delta < 120:
+            event.Skip()
+            return
 
         # move
-        if self.shift_pressed:
-            if event.GetWheelRotation()>0:
+        if shift_down:
+            if rotation > 0:
                 self.left_img(event)
-            else:
+            elif rotation < 0:
                 self.right_img(event)
-        if self.key_status["ctrl"] == 0 and event.GetWheelDelta() >= 120:
-            if event.WheelAxis == 0 and self.shift_pressed == 0:
-                if event.GetWheelRotation() > 0:
+        elif not ctrl_down and delta >= 120 and rotation != 0:
+            if event.WheelAxis == 0:
+                if rotation > 0:
                     self.up_img(event)
                 else:
                     self.down_img(event)
             else:
-                if event.GetWheelRotation() > 0:
+                if rotation > 0:
                     self.left_img(event)
                 else:
                     self.right_img(event)
+        else:
+            event.Skip()
 
     def adjust_show_scale_proportion(self):
         # check "cur_scale", and adjust "self.show_scale_proportion"
@@ -2130,6 +2194,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
             self.SetStatusText_(["Magnifier", "-1", "-1", "-1"])
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
+        sync_tool_toggle_icons(self)
         self.Refresh()
 
     def rotation_fc(self, event):
@@ -2143,6 +2208,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
             self.SetStatusText_(["Rotate", "-1", "-1", "-1"])
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
+        sync_tool_toggle_icons(self)
         self.Refresh()
 
     def flip_fc(self, event):
@@ -2159,6 +2225,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
             self.SetStatusText_(["Flip", "-1", "-1", "-1"])
         else:
             self.SetCursor(wx.Cursor(wx.CURSOR_ARROW))
+        sync_tool_toggle_icons(self)
         self.Refresh()
 
     def _list_file_signature(self):
@@ -3161,7 +3228,7 @@ class MulimgViewer(SettingsPanelMixin, NavigationMixin, StatusBarMixin, VideoPla
 
     def draw_color_change(self, event):
         if self.select_img_box.Value:
-            if self.box_id != -1:
+            if 0 <= self.box_id < len(self.color_list):
                 if self.checkBox_auto_draw_color.Value:
                     self.checkBox_auto_draw_color.Value = False
                 self.color_list[self.box_id] = self.colourPicker_draw.GetColour()
@@ -3382,7 +3449,7 @@ def process_image(image, *, context):
                 except Exception:
                     pass
                 try:
-                    self.right_arrow_button1.SetLabel("▶")
+                    sync_play_button_icon(self)
                 except Exception:
                     pass
             return
@@ -3409,13 +3476,14 @@ def process_image(image, *, context):
             self.SetStatusText_(["Next", "-1", "-1", "-1"])
 
     def _setup_img_panel(self):
-        # Prevent white-background flicker during repaint
+        # Prevent white-background flicker during repaint (Cocoa is already natively double-buffered)
         if getattr(self, "_img_panel_ready", False):
             return
         pnl = self.img_panel
-        pnl.SetBackgroundStyle(wx.BG_STYLE_PAINT)
-        pnl.SetDoubleBuffered(True)
-        pnl.Bind(wx.EVT_ERASE_BACKGROUND, lambda e: None)
+        if wx.Platform != "__WXMAC__":
+            pnl.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+            pnl.SetDoubleBuffered(True)
+            pnl.Bind(wx.EVT_ERASE_BACKGROUND, lambda e: None)
         self._img_panel_ready = True
 
     def _set_placeholder_visible(self, visible: bool):

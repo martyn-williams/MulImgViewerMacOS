@@ -1,49 +1,81 @@
-# 工具栏、菜单与快捷键
+# Interface, Appearance & Shortcuts
 
-主窗口顶部的 **Language** 菜单用各语言的本地名称列出选项，选择后立即切换。首次启动和恢复默认设置使用英语。关闭时会保存当前语言，手动保存和加载配置也会保存和恢复这项选择。下图为英文界面。
+## macOS 27 Liquid Glass UI & Appearance Menu
 
-![主窗口全貌：顶部菜单与工具栏、中央双视频视图、右侧设置及底部状态栏](../media/input-window.png)
+MulImgViewerMacOS adapts automatically to macOS Light and Dark Mode and introduces an **Appearance** menu in the top menu bar:
 
-## 工具栏从左到右怎么用
+- **Theme Mode:** `System`, `Light`, or `Dark`
+- **Liquid Glass Density:** `Clear`, `Balanced`, or `Tinted`
 
-| 位置或图标 | 操作 |
+Changes apply immediately to the floating glass toolbar capsule, Retina monochrome icons, inspector cards, canvas chrome, and auxiliary windows (`About`, `Index Table`, `Path Select`). On macOS, native Cocoa titlebar translucency (`titlebarAppearsTransparent`) and `NSAppearance` synchronize with your selection.
+
+The **Language** menu switches the interface live across 15 languages and persists your choice in your configuration.
+
+| Light Mode | Dark Mode |
+| :---: | :---: |
+| ![Light Mode Liquid Glass UI](../media/macos27-light.png) | ![Dark Mode Liquid Glass UI](../media/macos27-dark.png) |
+
+---
+
+## Floating Glass Toolbar (Left to Right)
+
+| Control | Function |
 | --- | --- |
-| 文件夹 · 输入模式下拉框 | 先选输入模式，再点左侧文件夹。视频输入还需勾选 **Video mode**。四种输入方式的素材要求见[浏览指南](usage.md)。 |
-| 软盘 | 按 **Save Settings** 导出。首次使用先指定输出目录。右侧 **Configuration → Save** 用于保存设置。 |
-| 左箭头 · 播放 · 右箭头 | 单击箭头翻一页。播放沿最近一次翻页方向继续；想倒放时先点左箭头再点播放。再次点播放或按 Esc 可暂停。 |
-| 环形箭头 ⟳ | 刷新。一次应用积累的布局、显示、算法和缓存修改。 |
-| 数字框 · 滑块 · 末尾数字 | 输入页码后按 Enter 精确跳页，或拖动滑块浏览。页码从 1 起，最右数字是总页数。一页可以包含多个来源和多个帧。 |
-| 放大镜 | 切换画框工具，左键拖出矩形。要看放大内容，还需开启 **Layout & Display → Magnifier** 并刷新。 |
-| 弯箭头 ↷ · 镜像 ⏃ | 先启用工具，再单击目标图。每次点击顺时针旋转 90° 或左右翻转。放大、旋转、镜像三个工具互斥；用完再点已启用的按钮退出。 |
+| **Folder Icon + Mode Selector** | Choose an input mode (`Sequential`, `Parallel auto`, `Parallel manual`, or `Image/Video File List`), then click the folder icon to open sources. Check **Video mode** in **Input & Playback** for videos. |
+| **Save Icon** | Export according to **Save Settings** (`Stitch`, `Selected images`, `Magnifiers`, or combinations). To save *configuration presets*, use **Configuration → Save** in the sidebar. |
+| **Previous / Play-Pause / Next** | Step one page backward or forward, or toggle continuous playback. Playback follows your most recent step direction; click Play/Pause again or press **Esc** to pause. |
+| **Refresh Icon** | Apply pending layout, display, algorithm, and cache changes in one pass. |
+| **Page Field / Slider / Total** | Enter a 1-based page number and press **Return**, or scrub with the slider. |
+| **Magnifier Icon** | Toggle box-drawing mode (turns macOS Blue when active). Drag on any tile to draw a synchronized zoom region; enable **Layout & Display → Magnifier** and refresh to display zoom crops. |
+| **Rotate / Flip Icons** | Enable a transform tool (mutually exclusive with Magnifier), then click a tile to rotate 90° clockwise or flip horizontally. Click the active button again to exit tool mode. |
 
-**旋转和镜像会写文件。** 图像模式会在被点中图像的文件路径写回，编码取自当前保存格式；处理珍贵原图前请先复制。视频模式操作的是已拆出的缓存帧，缓存重新生成后修改可能消失。
+> **Warning:** Rotate and Flip write back to the underlying image file in image mode using the current save format. Make copies before transforming archival originals. In video mode, transforms apply to cached frames and reset if the cache regenerates.
 
-## File：打开输入和复用来源清单
+---
 
-| 菜单项 | 默认按键与用途 |
-| --- | --- |
-| Open → Sequential / Parallel auto | **Ctrl+E** 打开单个来源；**Ctrl+A** 打开并自动发现并行来源。 |
-| Open → Parallel manual / Image File List | **Ctrl+M** 手动选择来源；**Ctrl+F** 打开图像或视频文件清单。 |
-| Select output path | **Ctrl+O** 选择输出目录。 |
-| Save flist / Input flist – Parallel manual | 手动选好一组图像目录后，**Ctrl+P** 将目录列表写到输出目录的 `input_flist_parallel_manual.txt`；**Ctrl+I** 读回这份目录列表。要逐项打开图片或视频文件，请用 Ctrl+F。 |
+## Menu Commands & Default Shortcuts
 
-## Edit 与 Help：默认快捷键
+On macOS, `Cmd` (`⌘`) works alongside `Ctrl` for application shortcuts. Custom shortcuts loaded from configuration update the labels shown beside menu items.
 
-| 命令 | 默认按键与用途 |
-| --- | --- |
-| Next / Last | **Ctrl+N / Ctrl+L** 下一页 / 上一页。 |
-| Save / Refresh / Hidden | **Ctrl+S** 导出，**Ctrl+R** 应用修改，**Ctrl+H** 收起或恢复顶部工具栏和右侧设置区。 |
-| Pause saving / playback · Cancel saving | **Esc** 暂停正在播放的视频或图像，也暂停正在进行的批量保存；两者同时进行时会一起暂停。点播放或保存可分别继续。要结束本次保存，选择 **Edit → Cancel saving**。 |
-| Up / Down / Left / Right | **方向键**平移超出窗口的画布；在选框模式中移动选中的框。编辑参数时方向键交给文本框，点回图像区即可恢复画布操作。 |
-| Delete box | **Delete** 在 **Select individual box** 模式删除选中的框；关闭该模式时会清除全部框。 |
-| Index table / About | **F2** 打开索引表；**F1** 打开关于窗口。 |
+### File Menu
 
-表中列出默认配置。加载过自定义快捷键后，以当前菜单项旁显示的按键为准。
+| Menu Item | Default Shortcut | Purpose |
+| --- | --- | --- |
+| **Open → Sequential** | `Cmd+E` / `Ctrl+E` | Open a single image directory or video file |
+| **Open → Parallel auto** | `Cmd+A` / `Ctrl+A` | Open a parent directory and auto-discover parallel sources |
+| **Open → Parallel manual** | `Cmd+M` / `Ctrl+M` | Select multiple sources manually in custom order |
+| **Open → Image File List** | `Cmd+F` / `Ctrl+F` | Open a TXT or CSV manifest of image or video paths |
+| **Select output path** | `Cmd+O` / `Ctrl+O` | Choose the export destination directory |
+| **Save flist / Input flist** | `Cmd+P` / `Cmd+I` | Save or reload a `Parallel manual` folder list (`input_flist_parallel_manual.txt`) |
 
-## 右键菜单与底部反馈
+### Edit & Help Menus
 
-鼠标在图像区时，滚轮可上下移动画布，Shift 加滚轮可横向移动。开启工具栏放大镜后，Ctrl 加滚轮会改变 **Display scale** 并刷新整页。要精确检查 1:1 局部，请按[使用技巧](large-images.md)设置显示与放大比例。
+| Command | Default Shortcut | Purpose |
+| --- | --- | --- |
+| **Next / Last** | `Cmd+N` / `Cmd+L` | Advance to next or previous page |
+| **Save / Refresh / Hidden** | `Cmd+S` / `Cmd+R` / `Cmd+H` | Export, apply pending edits, or toggle toolbar + inspector visibility |
+| **Pause / Cancel saving** | `Esc` / **Edit → Cancel saving** | `Esc` pauses active playback and/or batch export; use **Cancel saving** to abort a paused batch export |
+| **Pan Canvas / Nudge Box** | Arrow keys | Pan a canvas larger than the viewport, or nudge the selected zoom box in **Select individual box** mode |
+| **Delete box** | `Delete` | Remove the selected zoom box (or all boxes when **Select individual box** is off) |
+| **Index table / About** | `F2` / `F1` | Open the bidirectional Index Table or About window |
 
-右键目标图可直接刷新、翻页、保存，或用 **Select image** 按点击位置挑图。放大镜开启后可追加同尺寸框；已有框时可清空，选中单框后可移动或删除该框。填写 **Rename** 旁的文字后，右键菜单还会出现 **Inject title**，仅作用于点中的图。挑图范围和输出示例见{ref}`挑图和导出 <select-export>`。
+---
 
-单击画面后，从左到右读状态栏：第一栏是当前模式和运行状态；第二栏是页码、来源内的位置及已选框；第三栏是输入模式、来源路径和视频时间；第四栏是输出目录或保存进度。路径被截断时将鼠标悬停在对应栏；要复制路径，按 **F2**。
+## Trackpad, Mouse & Context Menu
+
+- **Scroll / Pan:** Two-finger trackpad scroll (or mouse wheel) scrolls vertically; hold **Shift** while scrolling to pan horizontally.
+- **Zoom Display Scale:** When the toolbar **Magnifier** tool is active, hold **Cmd** or **Ctrl** while scrolling to adjust **Display scale** and refresh.
+- **Right-Click Context Menu:** Refresh, step pages, export, pick the clicked tile (**Select image**), add another same-size zoom box (**Create zoom box here**), clear boxes, or **Inject title** when a **Rename** label is entered.
+
+---
+
+## Status Bar
+
+Click any tile in the canvas and read the status bar from left to right:
+
+1. **Mode & Runtime State** (hover to inspect source vs stitched canvas resolution and pixel memory estimate)
+2. **Page, In-Source Position & Selected Box**
+3. **Input Mode, Active Source Path & Video Timestamp**
+4. **Output Directory or Live Export Progress**
+
+Hover over truncated paths to read them in full, or press **F2** to open the Index Table and copy paths directly.

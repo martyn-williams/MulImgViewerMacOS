@@ -18,12 +18,12 @@ __all__ = ["version", "author", "copyright", "project", "html_favicon"]
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 
 # -- Project information -----------------------------------------------------
-project = "MulimgViewer"
-author = "Jiawei Liu"
-copyright = "2026, Jiawei Liu"
+project = "MulImgViewerMacOS"
+author = "martyn-williams (derived from MulimgViewer by Jiawei Liu)"
+copyright = "2026, MulImgViewerMacOS / Jiawei Liu"
 release = version
 
-language = "zh_CN"
+language = "en"
 locale_dirs = ["locale"]
 gettext_compact = False
 
@@ -60,8 +60,8 @@ preview_manual = version == "3.9.7"
 html_title = f"{project} · {'Preview' if preview_manual else version}"
 if preview_manual:
     tags.add("preview_manual")
-html_logo = "../src/mulimgviewer/mulimgviewer.svg"
-html_favicon = "../src/mulimgviewer/mulimgviewer.png"
+html_logo = "media/macos27-icon.png"
+html_favicon = "media/macos27-icon.png"
 html_static_path = ["_static"]
 html_css_files = ["manual.css"]
 html_js_files = [("highlights.js", {"defer": "defer"})]

@@ -5,6 +5,7 @@ import time
 import weakref
 import wx
 
+from .macos_theme import sync_play_button_icon
 from .path_select import on_video_mode_change
 from .video_source import page_count, read_video_file_list
 
@@ -424,7 +425,7 @@ class VideoPlaybackMixin:
 
         if vm and self.shared_config.video_mode and not self.shared_config.is_playing:
             vm.update_cache()  # Fill any deferred reverse-side algorithm caches.
-        self.right_arrow_button1.SetLabel(label)
+        sync_play_button_icon(self)
 
 
     def on_play_timer(self, event):

@@ -3,6 +3,7 @@ from pathlib import Path
 import wx
 from ..gui.path_select_gui import PathSelectFrameGui
 from .localization import bind_window, tr
+from .macos_theme import apply_auxiliary_theme
 from .utils import get_resource_path
 
 _PATH_SELECT_STATE = {"video_mode": False, "last_manual_paths": []}
@@ -39,7 +40,9 @@ class PathSelectFrame(PathSelectFrameGui):
             if self._paths():
                 self._last_folder_dir = self._paths()[0]
         self._update_actions()
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, lambda e: (apply_auxiliary_theme(self), e.Skip()))
         bind_window(self)
+        apply_auxiliary_theme(self)
 
     def _refresh_language(self):
         self._sync_mode()

@@ -397,7 +397,7 @@ class _Dispatcher:
     def __init__(self):
         self.condition=threading.Condition()
         self.queue=[];self.serial=0;self.closed=False
-        self.thread=threading.Thread(target=self._run,name='pipeline-dispatch')
+        self.thread=threading.Thread(target=self._run,name='pipeline-dispatch',daemon=True)
         self.thread.start()
 
     def submit(self,function,*args,priority=lambda:0):

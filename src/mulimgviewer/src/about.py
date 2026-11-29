@@ -3,6 +3,7 @@ import platform
 import wx
 from ..gui.about_gui import AboutGui
 from .localization import bind_window, tr
+from .macos_theme import apply_auxiliary_theme
 from .utils import get_resource_path
 
 
@@ -13,7 +14,9 @@ class About(AboutGui):
         self.about_txt.SetEditable(False)
         self.SetIcon(wx.Icon(get_resource_path('mulimgviewer.png'), wx.BITMAP_TYPE_PNG))
         self.Bind(wx.EVT_CHAR_HOOK, self._on_key)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, lambda e: (apply_auxiliary_theme(self), e.Skip()))
         bind_window(self)
+        apply_auxiliary_theme(self)
 
     def _refresh_language(self):
         version, update, new_version = self._version_info

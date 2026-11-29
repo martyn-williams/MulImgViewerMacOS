@@ -1,31 +1,23 @@
-# Documentation · 语言
+# Languages & Localization
 
-[English](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/en/)
+The primary documentation for **MulImgViewerMacOS** is written in **English** in this repository (`docs/`).
 
-[简体中文](https://mulimgviewer.readthedocs.io/zh-cn/latest/)
+Inside the desktop application, you can switch the UI between **15 languages** at any time from the **Language** menu:
 
-[हिन्दी](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/hi/)
+- English (`en`)
+- 简体中文 (`zh_CN`)
+- हिन्दी (`hi`)
+- Español (`es`)
+- العربية (`ar`)
+- Français (`fr`)
+- বাংলা (`bn`)
+- Português (`pt`)
+- Bahasa Indonesia (`id`)
+- اردو (`ur`)
+- Русский (`ru`)
+- Deutsch (`de`)
+- 日本語 (`ja`)
+- Naijá (`pcm`)
+- مصرى (`arz`)
 
-[Español](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/es/)
-
-[العربية](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/ar/)
-
-[Français](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/fr/)
-
-[বাংলা](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/bn/)
-
-[Português](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/pt/)
-
-[Bahasa Indonesia](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/id/)
-
-[اردو](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/ur/)
-
-[Русский](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/ru/)
-
-[Deutsch](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/de/)
-
-[日本語](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/ja/)
-
-[Naijá](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/pcm/)
-
-[مصرى](https://mulimgviewer.readthedocs.io/zh-cn/latest/i18n/arz/)
+For upstream multilingual documentation builds, see [nachifur/MulimgViewer](https://github.com/nachifur/MulimgViewer). For instructions on editing UI translations in this fork, see [Localization Guide](dev/localization.md).

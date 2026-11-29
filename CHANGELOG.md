@@ -1,27 +1,45 @@
-# 更新记录
+# Changelog
 
-本文件记录项目的重要变化，格式参考 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)，版本号遵循[语义化版本规范](https://semver.org/lang/zh-CN/)。
+All notable changes to **MulImgViewerMacOS** are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
 <!-- release-history -->
 
-## 未发布
+## Unreleased (MulImgViewerMacOS — macOS 27 & Apple Silicon Edition)
 
-- 桌面界面和使用手册支持 15 种语言；从语言菜单切换，配置会记住选择。
-- **多路视频浏览**。支持从目录或文件清单载入视频，并排查看同一帧。跳转到长视频中段时优先准备当前页，后台沿播放方向预取后续页面。
-- **播放与缓存**。四档 Power mode 控制并行任务的资源预算。拆帧、算法处理、各算法拼接和最终合成可交错执行。内外两层缓存随浏览位置移动，播放间隔会参考拼接画面的实际供给速度。
-- **算法对比**。可以并排查看原图和所选算法，也可以按布局容量展示多个算法。后台缓存处理图和拼接结果，便于反复查看同一页。
-- **索引与定位**。索引表可按画面中的图像、页面或来源浏览，支持与主窗口双向定位、查看原始路径和视频帧路径，以及导出 Excel。
-- **挑图与导出**。支持在后台按点击保存时的参数导出拼接图、选中图像和放大图。可分别设置显示与输出比例，选择 JPG、PNG 或 PDF，并暂停、继续批量保存。
-- **设置与回归测试**。右侧设置区按功能折叠，重新打开时恢复上次配置。开发者可一键运行图像与视频回归测试并查看逐项报告。
+### Added
+- **macOS 27 Liquid Glass UI (`src/mulimgviewer/src/macos_theme.py`)**:
+  - Live **Appearance** menu supporting **System / Light / Dark Mode** and three glass opacity presets (**Clear**, **Balanced**, **Tinted**).
+  - Custom-painted floating concentric Liquid Glass capsule toolbar with 4×-supersampled Retina (`1x`/`2x`) SF-Symbol-inspired monochrome vector icons and macOS Blue (`#007AFF`) active accents.
+  - Concentric rounded Liquid Glass inspector cards with hairline borders, specular top rim highlights, and themed auxiliary windows (`About`, `PathSelectFrame`, `IndexTable`).
+  - Native macOS Cocoa chrome integration (`titlebarAppearsTransparent`, `NSAppearance` synchronization, and matching window backgrounds via `ctypes`/`objc`).
+- **Apple Silicon `.app` & `.dmg` Packaging (`tools/packaging/build_macos_dmg.py`)**:
+  - Builds a self-contained `arm64` `MulimgViewer.app` bundle and compressed UDZO `MulimgViewer-macOS-arm64.dmg` with a Retina macOS 27 squircle `.icns` icon (`32px–1024px`), `/Applications` symlink, and first-launch Gatekeeper README.
+  - Supports both native macOS (`codesign` + `hdiutil`) and Linux cross-platform (`rcodesign` + `mkfs.hfsplus` + `hfs_populate` + `dmg`) builds with Mach-O relocation verification and round-trip DMG validation.
+- **macOS Desktop Integration**:
+  - Added Finder/Dock `MacOpenFiles`, `MacOpenFile`, and `MacReopenApp` handlers, `SetAppName`/`SetAppDisplayName`, and LaunchServices `-psn_*` argument filtering.
+  - Added `CMD`/`COMMAND` modifier support in hotkey parsing.
 
-- **安装与兼容性**。增加 PyPI 安装支持和 Linux 桌面入口，修复 macOS 上的兼容问题。
-- **放大与标题**。放大图的显示比例与输出比例可分别设置。支持共享标题和显示 EXIF 信息，修复放大框位置及拼接间距问题。
+### Fixed
+- **NumPy 2.x Compatibility (`data.py`)**: Replaced `np.sort` on path lists (which produced `np.str_` scalars causing `os.scandir` to yield `bytes` and raise `TypeError`) with Python `sorted(str(...))`, guarded empty image/video counts, and filtered `.DS_Store`, `._*`, hidden dotfiles, and `Thumbs.db`.
+- **Read-Only `.app` Bundle Support (`utils.py`, `configuration.py`, `utils_img.py`, `video_manager.py`, `main.py`)**:
+  - Resolved writable user config directory (`~/Library/Application Support/MulimgViewer/configs`, overridable via `MULIMGVIEWER_CONFIG_DIR`) and cache directory (`~/Library/Caches/MulimgViewer/cache_frames`, overridable via `MULIMGVIEWER_CACHE_DIR`) when launched from read-only `/Applications/MulimgViewer.app`.
+  - Validated restored window positions against active multi-display bounds so windows never open off-screen or behind the macOS menu bar.
+- **macOS UI, Input, Font & PDF Fixes (`main.py`, `utils_img.py`, `localization.py`, `video_source.py`, `pipeline_executor.py`)**:
+  - Fixed missing `import json` (`NameError` in custom algorithm template creation) and replaced deprecated `Thread.setDaemon(True)` with `daemon = True`.
+  - Fixed `SetStyle` → `SetWindowStyleFlag` on video entry controls so `wx.TE_PROCESS_ENTER` triggers reliably.
+  - Replaced full-system `.ttc` font scanning with fast bundled + curated macOS font discovery, and fixed ReportLab PDF export crashes on `.ttc`/`.otf` system fonts with bundled TTF / Helvetica fallback.
+  - Fixed macOS trackpad & Magic Mouse wheel scrolling (`GetWheelDelta() > 0`, native event modifiers, `event.Skip()`), skipped `SetDoubleBuffered(True)` / `BG_STYLE_PAINT` on `__WXMAC__`, and preserved `wx.Choice` selection across language switches on wxOSX.
+  - Fixed `PIL2wx` non-RGBA conversion, `gap_y` check typo, `delete_box`/`draw_color_change` `IndexError`, right-image scroll X/Y swap, double context-menu popup, `wx.FileDialog` wildcard formatting, and `select_video` `UnboundLocalError`.
 
-## 3.9.7
+### Documentation
+- Rewrote `README.md`, `CHANGELOG.md`, and the complete `docs/` manual in English for **MulImgViewerMacOS**.
 
-- 可以手动设置放大框的颜色。[#35](https://github.com/nachifur/MulimgViewer/issues/35)
-- 原图和放大图上的框线可以分别设置宽度。[#39](https://github.com/nachifur/MulimgViewer/issues/39)
-- 检测到新版本时，软件会提示更新。[#41](https://github.com/nachifur/MulimgViewer/issues/41)
-- 按 `Ctrl+H` 可隐藏顶部工具栏和右侧设置栏。[#42](https://github.com/nachifur/MulimgViewer/issues/42)
-- 优化了主窗口的控件布局。
-- 修复了带透明通道的图像（RGBA）显示异常的问题。
+---
+
+## Upstream 3.9.7 (nachifur/MulimgViewer)
+
+- Multi-language UI (15 languages) with persistent language configuration.
+- Synchronized multi-video playback with deep-seek prioritization and two-tier background frame caching.
+- Four Power Modes (`Eco`, `Balanced`, `Performance`, `Maximum`) and interleaved decoding/algorithm/stitching pipelines.
+- Custom algorithm side-by-side comparison, bidirectional Index Table with Excel export, and background export (PNG, JPG, PDF) with pause/resume.
+- Manual zoom box color selection, separate box border widths for images and magnifiers, `Ctrl+H` chrome toggle, and RGBA transparency fixes.

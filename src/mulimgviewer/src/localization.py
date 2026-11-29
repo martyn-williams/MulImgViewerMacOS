@@ -46,8 +46,13 @@ def bind_window(frame):
             if not name.endswith("_pane_header"):
                 bind(control.GetLabel(), control.SetLabel)
         elif isinstance(control, wx.Choice) and name not in ("customfunc_choice", "title_font"):
+            def _set_choice_string(text, c, n):
+                sel = c.GetSelection()
+                c.SetString(n, text)
+                if sel != wx.NOT_FOUND and c.GetSelection() != sel and sel < c.GetCount():
+                    c.SetSelection(sel)
             for i, source in enumerate(control.GetStrings()):
-                bind(source, lambda text, c=control, n=i: c.SetString(n, text))
+                bind(source, lambda text, c=control, n=i: _set_choice_string(text, c, n))
         tip = control.GetToolTipText()
         if tip:
             bind(tip, control.SetToolTip)

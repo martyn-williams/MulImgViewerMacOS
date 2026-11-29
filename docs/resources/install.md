@@ -1,44 +1,98 @@
-# 下载与安装
+# Installation & Packaging
 
-## 下载适合当前系统的桌面包
+## 1. Install on macOS (Apple Silicon M1–M6)
 
-[打开 GitHub Releases 下载软件](https://github.com/nachifur/MulimgViewer/releases)。
+Download **`MulimgViewer-macOS-arm64.dmg`** from the [MulImgViewerMacOS Releases](https://github.com/martyn-williams/MulImgViewerMacOS/releases) page (or build it yourself using the DMG builder below).
 
-在发布页打开对应版本的 **Assets**。Windows 选 Windows 包，macOS 注意区分 Apple 芯片与 Intel，Linux 选择与处理器架构一致的包。如果该版本只提供 **Source code**，请使用下方的源码安装步骤。
+1. Double-click `MulimgViewer-macOS-arm64.dmg`.
+2. Drag **MulimgViewer.app** into the **Applications** folder shortcut.
+3. Eject the disk image.
 
-## 解压并启动
+### First Launch (macOS Gatekeeper Notice)
 
-完整解压软件包并进入 MulimgViewer 目录。Windows 双击 `MulimgViewer.exe`，Linux 和 macOS 在图形桌面的终端执行 `./MulimgViewer`。移动软件时请保留整个目录，包括其中的依赖文件。
+Community builds are native Apple Silicon (`arm64`) and **ad-hoc signed** rather than Apple Developer ID notarized. On first launch, macOS Gatekeeper may warn about an unidentified developer.
 
-离线包自带 Python、wxPython、FFmpeg 和 FFprobe。可在该目录下运行 `.\MulimgViewer.exe --self-check`（Windows PowerShell）或 `./MulimgViewer --self-check`（Linux、macOS）验证窗口、视频解码、内置算法以及 PNG、PDF 和 Excel 导出。
+- **Option A (Finder):**
+  1. Open `/Applications` in Finder.
+  2. Control-click (or Right-click) **MulimgViewer.app** and choose **Open**.
+  3. Confirm **Open** (or allow under **System Settings → Privacy & Security → Open Anyway**).
+- **Option B (Terminal):**
+  ```bash
+  xattr -cr /Applications/MulimgViewer.app
+  open /Applications/MulimgViewer.app
+  ```
 
-对于 `.tar.xz` 包，在空目录中执行 `tar -xf 软件包路径` 即可解压。
+### Built-In Self-Check
 
-## 运行当前源码版
+The `.app` bundle ships with a self-contained Apple Silicon runtime (Python 3.11, wxPython Cocoa, FFmpeg, FFprobe, PyAV, Pillow, NumPy, ReportLab, and XlsxWriter). Run the self-check from Terminal to verify every subsystem:
 
-以下命令适用于 Windows、Linux 和 macOS。先安装 Git 和 Conda，在终端（Windows 可用 Anaconda Prompt）执行：
+```bash
+/Applications/MulimgViewer.app/Contents/MacOS/MulimgViewer --self-check
+```
 
-```sh
-git clone https://github.com/nachifur/MulimgViewer.git
-cd MulimgViewer
+A healthy installation prints:
+
+```text
+PASS: native window, icon, FFmpeg, FFprobe, PyAV, PNG, algorithm, PDF and Excel
+```
+
+### User Data Directories on macOS
+
+When running from a read-only `/Applications/MulimgViewer.app` bundle, MulImgViewerMacOS stores writable user data in standard macOS Library folders:
+
+| Data | Default macOS Location | Override Environment Variable |
+| --- | --- | --- |
+| User settings & custom configs | `~/Library/Application Support/MulimgViewer/configs` | `MULIMGVIEWER_CONFIG_DIR` |
+| Video frame cache | `~/Library/Caches/MulimgViewer/cache_frames` | `MULIMGVIEWER_CACHE_DIR` |
+
+---
+
+## 2. Run from Source (macOS, Linux, Windows)
+
+Install Git and Conda (Miniforge/Micromamba recommended on Apple Silicon), then run:
+
+```bash
+git clone git@github.com:martyn-williams/MulImgViewerMacOS.git
+cd MulImgViewerMacOS
 conda env create -f environment.yml
 conda activate mulimgviewer
 python tools/check_video_tools.py
-python MulimgViewer.py
 ```
 
-已有仓库时，从项目根目录的第三条命令开始；已有可用环境时，从激活环境开始。`environment.yml` 指定 Python 3.11，由 conda-forge 安装 wxPython、FFmpeg 和 PyAV。以后启动只需激活同一环境，在仓库根目录执行最后一条命令。
+- **macOS (Cocoa framework launcher required by wxPython):**
+  ```bash
+  conda install -y -c conda-forge python.app
+  pythonw MulimgViewer.py
+  ```
+- **Linux / Windows:**
+  ```bash
+  python MulimgViewer.py
+  ```
 
-## 验证安装
+### Verify Source Installation
 
-| 检查 | 怎么做 | 应该看到什么 |
+| Check | Action | Expected Result |
 | --- | --- | --- |
-| 图形界面 | 启动程序，选择 Sequential，打开 `auto_test_scripts/assets/images/source_001` | 能显示图像并翻页 |
-| 视频工具 | 运行 `python tools/check_video_tools.py` | 列出当前解释器、FFmpeg 和 FFprobe 的路径，两个程序均可执行 |
-| 多视频播放 | 按[双视频示例](usage.md)打开 Cat 和 Sunset，翻到下一页 | 两个标题仍在各自画面下，两路视频同时前进 |
+| GUI & images | Launch the app, choose **Sequential**, and open `auto_test_scripts/assets/images/source_001` | Images display and step cleanly across pages |
+| Video tools | Run `python tools/check_video_tools.py` | Prints executable paths for Python, `ffmpeg`, and `ffprobe` |
+| Dual-video playback | Open `docs/media/example-videos` in **Parallel auto** with **Video mode** checked | `Cat.mp4` and `Sunset.mp4` appear side by side and advance together |
 
-![双视频自检的预期画面：左侧 Cat，右侧 Sunset，右栏已开启 Video mode](../media/input-window.png)
+If FFmpeg or FFprobe is missing in a custom environment, install it via `conda install -c conda-forge ffmpeg`, or point `FFMPEG_BINARY` and `FFPROBE_BINARY` to custom binaries.
 
-如果提示找不到 FFmpeg 或 FFprobe，在当前环境执行 `conda install -c conda-forge ffmpeg`，再运行检测脚本。在 IDE 中调试时，选择检测脚本输出的同一个 Python 解释器。使用自行安装的工具时，可用环境变量 `FFMPEG_BINARY`、`FFPROBE_BINARY` 分别指定两个可执行文件的完整路径。
+---
 
-如果 Linux 上安装 wxPython 时提示缺少 GTK，先确认已用仓库的 Conda 环境安装原生依赖。macOS 如提示 wxPython 需要框架启动器，可在该环境安装 `conda install -c conda-forge python.app`，然后用 `pythonw MulimgViewer.py` 启动。
+## 3. Build an Apple Silicon `.dmg` Yourself
+
+### Native Build on macOS (Apple Silicon)
+
+```bash
+conda activate mulimgviewer
+python tools/packaging/build_macos_dmg.py \
+  --runtime-prefix "$CONDA_PREFIX" \
+  --output dist/desktop/MulimgViewer-macOS-arm64.dmg \
+  --verify
+```
+
+### Cross-Build from Linux (`osx-arm64` Conda-Forge Runtime)
+
+`tools/packaging/build_macos_dmg.py` also supports cross-building a pure `arm64` `.dmg` on Linux when provided an `osx-arm64` runtime prefix (e.g. via `micromamba create --platform osx-arm64`) and a `--tools-dir` containing `rcodesign`, `mkfs.hfsplus`, `hfs_populate`, `hfsplus`, and `dmg`. See [Developer Guide](../dev/dev.md) for details.

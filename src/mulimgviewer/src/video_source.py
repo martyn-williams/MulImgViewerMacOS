@@ -96,7 +96,9 @@ def frame_filename(index, fps, step=1, extension="jpeg"):
 # Video inputs and FFmpeg discovery
 def application_video_tools_dir():
     """Optional local tools, independent of cwd, Conda and regression reports."""
-    return Path(__file__).resolve().parents[3]/'tools'/'ffmpeg'/'bin'
+    parents = Path(__file__).resolve().parents
+    base = parents[3] if len(parents) > 3 else parents[-1]
+    return base/'tools'/'ffmpeg'/'bin'
 
 
 def _prefix_directories(prefix):
@@ -128,9 +130,11 @@ def resolve_video_tools():
     directories = []
     for prefix in prefixes:
         directories.extend(_prefix_directories(prefix))
+    if hasattr(sys, '_MEIPASS'):
+        directories.append(Path(sys._MEIPASS))
     system=[]
     if sys.platform == 'darwin':
-        system.extend((Path('/opt/homebrew/bin'), Path('/usr/local/bin')))
+        system.extend((Path('/opt/homebrew/bin'), Path('/usr/local/bin'), Path('/opt/local/bin')))
     elif sys.platform.startswith('linux'):
         system.extend((Path('/usr/local/bin'), Path('/usr/bin')))
     cached = []

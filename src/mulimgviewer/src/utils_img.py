@@ -36,6 +36,8 @@ class ImgUtils():
         pass
 
     def PIL2wx(self, image):
+        if image.mode != 'RGBA':
+            image = image.convert('RGBA')
         width, height = image.size
         return wx.Bitmap.FromBufferRGBA(width, height, image.tobytes())
 
@@ -431,7 +433,7 @@ class ImgUtils():
                 pass
             else:
                 gap_x = [0]+[gap_x for i in range(col-1)]
-            if isinstance(gap_x, np.ndarray):
+            if isinstance(gap_y, np.ndarray):
                 pass
             else:
                 gap_y = [0]+[gap_y for i in range(row-1)]
@@ -777,8 +779,8 @@ class ImgManager(ImgData):
         """
         Return the registered font name for the given font path to avoid registering the same font twice.
         """
-        font_path = str(font_path)
-        base_name = Path(font_path).stem.replace(" ", "_")
+        font_path = str(font_path or "")
+        base_name = Path(font_path).stem.replace(" ", "_") if font_path else "Helvetica"
         if base_name in self._pdf_font_cache:
             return self._pdf_font_cache[base_name]
         try:
@@ -786,12 +788,24 @@ class ImgManager(ImgData):
             if base_name not in registered_fonts:
                 pdfmetrics.registerFont(TTFont(base_name, font_path))
             self._pdf_font_cache[base_name] = base_name
+            return base_name
         except Exception as exc:
-            # Log the exception but keep the fallback cache
-            traceback.print_exc()
             print(f"[PDF Font Register Error] base_name={base_name}, font_path={font_path}, err={exc}")
-            self._pdf_font_cache[base_name] = base_name
-        return base_name
+            # Fall back to a bundled TTF (supports Unicode/macOS when system .ttc/.otf fails)
+            from .utils import get_resource_path
+            for fallback_rel in ("font/using/10_WenQuanYi-Micro-Hei.ttf", "font/using/01_Arial.ttf"):
+                fb_path = Path(get_resource_path(fallback_rel))
+                if fb_path.is_file():
+                    fb_name = fb_path.stem.replace(" ", "_")
+                    try:
+                        if fb_name not in pdfmetrics.getRegisteredFontNames():
+                            pdfmetrics.registerFont(TTFont(fb_name, str(fb_path)))
+                        self._pdf_font_cache[base_name] = fb_name
+                        return fb_name
+                    except Exception:
+                        continue
+            self._pdf_font_cache[base_name] = "Helvetica"
+            return "Helvetica"
 
     def save_pdf_with_vector_text(self, pdf_path, base_img):
         if base_img.mode not in ('RGB', 'RGBA', 'L', 'LA', 'CMYK'):
@@ -1128,7 +1142,8 @@ class ImgManager(ImgData):
         return final_images
 
     def _exif_settings_file(self):
-        directory = Path(__file__).parent.parent / "configs"
+        from .utils import get_user_config_dir
+        directory = get_user_config_dir()
         session = Path(getattr(self, "exif_config_path", directory / "session_config.json"))
         return session if session.is_file() else directory / "default_config.json"
 
@@ -1881,11 +1896,18 @@ class ImgManager(ImgData):
             line_offsets = [bo + padding_top for bo in baseline_offsets]
 
             bg_color = self.gap_color if len(self.gap_color) == 4 else tuple(list(self.gap_color) + [255])
+            font_paths = self.title_setting[9] or []
+            font_idx = self.title_setting[7]
+            if not font_paths:
+                resolved_font_path = ""
+            else:
+                font_idx = max(0, min(int(font_idx), len(font_paths) - 1))
+                resolved_font_path = font_paths[font_idx]
             self._last_title_layout = {
                 'source_id': id,
                 "text": text,
                 "lines": lines,
-                "font_path": self.title_setting[9][self.title_setting[7]],
+                "font_path": resolved_font_path,
                 "font_size": int(self.title_setting[8]),
                 "color": self.text_color,
                 "delta_x": delta_x,
@@ -2028,9 +2050,13 @@ class ImgManager(ImgData):
         if isinstance(configured,(tuple,list)) and len(configured)>=3:
             self.text_color=rgb2hex(','.join(str(int(v)) for v in configured[:3]))
         # calculate title size
-        font_size = int(self.title_setting[8])
-        self.font = MeasuredFont.wrap(ImageFont.truetype(
-            self.title_setting[9][self.title_setting[7]], font_size))
+        font_size = max(1, int(self.title_setting[8]))
+        font_paths = self.title_setting[9] or []
+        font_idx = max(0, min(int(self.title_setting[7]), len(font_paths) - 1)) if font_paths else -1
+        if font_idx >= 0:
+            self.font = MeasuredFont.wrap(ImageFont.truetype(font_paths[font_idx], font_size))
+        else:
+            self.font = MeasuredFont.wrap(ImageFont.load_default())
         standard_size = width_2
         self.title_size, self.title_list, self.title_max_size = self.ImgF.cal_txt_size_adjust_title(
             title_list, standard_size, self.font, font_size)
