@@ -83,7 +83,19 @@ If FFmpeg or FFprobe is missing in a custom environment, install it via `conda i
 
 ## 3. Build an Apple Silicon `.dmg` Yourself
 
-### Native Build on macOS (Apple Silicon)
+### One-Command Docker Build (Recommended — macOS & Linux)
+
+The repository includes a self-contained Docker builder ([`docker/macos-dmg/Dockerfile`](../../docker/macos-dmg/Dockerfile)) and wrapper script ([`tools/packaging/build_macos_dmg_docker.sh`](../../tools/packaging/build_macos_dmg_docker.sh)) that bind-mounts your current working tree into `/workspace` and writes the verified `.dmg` back to `dist/desktop/MulimgViewer-macOS-arm64.dmg`:
+
+```bash
+./tools/packaging/build_macos_dmg_docker.sh
+```
+
+- Works natively on both **Apple Silicon macOS (Docker Desktop)** and **Linux (`x86_64` / `arm64`)**.
+- Caches the Conda-Forge `osx-arm64` runtime layer inside the Docker image so code-only rebuilds are fast.
+- Pass `--rebuild-image` after modifying `environment.yml`, or `--output <path>` to customize the output path.
+
+### Native Build on macOS (Without Docker)
 
 ```bash
 conda activate mulimgviewer
@@ -92,7 +104,3 @@ python tools/packaging/build_macos_dmg.py \
   --output dist/desktop/MulimgViewer-macOS-arm64.dmg \
   --verify
 ```
-
-### Cross-Build from Linux (`osx-arm64` Conda-Forge Runtime)
-
-`tools/packaging/build_macos_dmg.py` also supports cross-building a pure `arm64` `.dmg` on Linux when provided an `osx-arm64` runtime prefix (e.g. via `micromamba create --platform osx-arm64`) and a `--tools-dir` containing `rcodesign`, `mkfs.hfsplus`, `hfs_populate`, `hfsplus`, and `dmg`. See [Developer Guide](../dev/dev.md) for details.

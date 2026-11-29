@@ -17,7 +17,7 @@ Implementation modules live under `src/mulimgviewer/src/`; wxFormBuilder GUI lay
 | Custom algorithm pipeline, grid layout & cache layout | `custom_pipeline.py`, `render_layout.py`, `cache_layout.py` |
 | Background export & PNG/JPG/PDF encoding | `export_controller.py`, `image_encoding.py`, `utils_img.py` |
 | Config persistence, writable macOS paths, status bar & index table | `configuration.py`, `utils.py`, `status_bar.py`, `index_table.py` |
-| Apple Silicon `.app` & `.dmg` packaging | `tools/packaging/build_macos_dmg.py`, `tools/packaging/self_check.py` |
+| Apple Silicon `.app` & `.dmg` packaging | `tools/packaging/build_macos_dmg.py`, `tools/packaging/build_macos_dmg_docker.sh`, `docker/macos-dmg/`, `tools/packaging/self_check.py` |
 
 ---
 
@@ -95,23 +95,24 @@ Use `tools/packaging/build_macos_dmg.py` to assemble a self-contained `arm64` `M
 4. Relocates any absolute Mach-O load commands to `@loader_path` / `@rpath`, patches staging prefix strings, verifies **0 non-arm64** and **0 stale-prefix** binaries, and ad-hoc signs every Mach-O binary (`codesign` on macOS or `rcodesign` on Linux).
 5. Creates `MulimgViewer-macOS-arm64.dmg` with `MulimgViewer.app`, `/Applications` symlink, and `README - First Launch on macOS.txt`, and (with `--verify`) round-trip verifies the UDIF `koly` trailer, partition table, permissions, symlinks, and Mach-O SHA-256 CodeDirectory signatures.
 
-### Native macOS Build
+### Docker Mount-and-Build (Recommended)
+
+Run from the repository root on macOS (Apple Silicon Docker Desktop) or Linux (`x86_64` / `arm64`):
+
+```bash
+./tools/packaging/build_macos_dmg_docker.sh
+```
+
+The wrapper builds `docker/macos-dmg/Dockerfile` once (compiling `libdmg-hfsplus` + `hfs_populate`, installing `mkfs.hfsplus` and `rcodesign`, and caching the Conda-Forge `osx-arm64` runtime from `environment.yml`), then mounts your current repository at `/workspace`, runs `build_macos_dmg.py --verify`, and outputs `dist/desktop/MulimgViewer-macOS-arm64.dmg` with your host UID/GID ownership.
+
+- Force rebuilding the image after changing `environment.yml`: `./tools/packaging/build_macos_dmg_docker.sh --rebuild-image`
+- Custom output path: `./tools/packaging/build_macos_dmg_docker.sh --output dist/desktop/MulimgViewer-custom.dmg`
+
+### Native macOS Build (Without Docker)
 
 ```bash
 python tools/packaging/build_macos_dmg.py \
   --runtime-prefix "$CONDA_PREFIX" \
-  --output dist/desktop/MulimgViewer-macOS-arm64.dmg \
-  --verify
-```
-
-### Linux Cross-Build
-
-Provide an `osx-arm64` Conda-Forge prefix (created via `micromamba create --platform osx-arm64 ...`) and `--tools-dir` containing `rcodesign`, `mkfs.hfsplus`, `hfs_populate`, `hfsplus`, and `dmg`:
-
-```bash
-python tools/packaging/build_macos_dmg.py \
-  --runtime-prefix /path/to/osx-arm64-env \
-  --tools-dir /path/to/dmg-tools \
   --output dist/desktop/MulimgViewer-macOS-arm64.dmg \
   --verify
 ```

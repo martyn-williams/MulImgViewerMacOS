@@ -70,16 +70,19 @@ conda install -y -c conda-forge python.app
 pythonw MulimgViewer.py
 ```
 
-### Option 3: Build Your Own Apple Silicon `.dmg`
+### Option 3: Build Your Own Apple Silicon `.dmg` in Docker (Recommended)
+
+One command mounts your current checkout into a self-contained Docker container (with cached `osx-arm64` runtime + DMG/code-signing tools), builds, and verifies `dist/desktop/MulimgViewer-macOS-arm64.dmg`. Works natively on both **Apple Silicon Macs (Docker Desktop)** and **Linux (`x86_64` / `arm64`)**:
 
 ```bash
-python tools/packaging/build_macos_dmg.py \
-  --runtime-prefix "$CONDA_PREFIX" \
-  --output dist/desktop/MulimgViewer-macOS-arm64.dmg \
-  --verify
+./tools/packaging/build_macos_dmg_docker.sh
 ```
 
-See [docs/resources/install.md](docs/resources/install.md) and [docs/dev/dev.md](docs/dev/dev.md) for full native macOS and Linux cross-build instructions.
+After the first run caches the `osx-arm64` runtime layer, subsequent rebuilds after code changes finish in under a minute. Pass `--rebuild-image` after updating `environment.yml`, or `--output dist/desktop/custom.dmg` for a custom filename.
+
+*(Prefer building without Docker on macOS? Run `python tools/packaging/build_macos_dmg.py --runtime-prefix "$CONDA_PREFIX" --verify` directly.)*
+
+See [docs/resources/install.md](docs/resources/install.md) and [docs/dev/dev.md](docs/dev/dev.md) for full Docker and native macOS build instructions.
 
 ---
 

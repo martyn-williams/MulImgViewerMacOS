@@ -26,6 +26,14 @@ Confirm all tests pass and remove any local `auto_test_scripts/reports/` or `cac
 
 ## 3. Build & Verify the Apple Silicon `.dmg`
 
+Using Docker (works on both Apple Silicon macOS and Linux):
+
+```bash
+./tools/packaging/build_macos_dmg_docker.sh
+```
+
+Or natively on macOS without Docker:
+
 ```bash
 python tools/packaging/build_macos_dmg.py \
   --runtime-prefix "$CONDA_PREFIX" \

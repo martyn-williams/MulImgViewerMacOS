@@ -1,0 +1,4 @@
+# Keep Docker build context minimal; the full repository is bind-mounted at /workspace at runtime.
+*
+!environment.yml
+!docker/macos-dmg/**

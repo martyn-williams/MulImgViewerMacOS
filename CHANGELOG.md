@@ -12,9 +12,10 @@ All notable changes to **MulImgViewerMacOS** are documented in this file. Format
   - Custom-painted floating concentric Liquid Glass capsule toolbar with 4×-supersampled Retina (`1x`/`2x`) SF-Symbol-inspired monochrome vector icons and macOS Blue (`#007AFF`) active accents.
   - Concentric rounded Liquid Glass inspector cards with hairline borders, specular top rim highlights, and themed auxiliary windows (`About`, `PathSelectFrame`, `IndexTable`).
   - Native macOS Cocoa chrome integration (`titlebarAppearsTransparent`, `NSAppearance` synchronization, and matching window backgrounds via `ctypes`/`objc`).
-- **Apple Silicon `.app` & `.dmg` Packaging (`tools/packaging/build_macos_dmg.py`)**:
+- **Dockerized Apple Silicon `.app` & `.dmg` Packaging (`docker/macos-dmg/`, `tools/packaging/build_macos_dmg_docker.sh`, `tools/packaging/build_macos_dmg.py`)**:
+  - One-command Docker mount-and-build (`./tools/packaging/build_macos_dmg_docker.sh`) works natively on both Apple Silicon macOS (Docker Desktop) and Linux (`x86_64`/`arm64`), caching the Conda-Forge `osx-arm64` runtime and DMG/signing tools inside the image.
   - Builds a self-contained `arm64` `MulimgViewer.app` bundle and compressed UDZO `MulimgViewer-macOS-arm64.dmg` with a Retina macOS 27 squircle `.icns` icon (`32px–1024px`), `/Applications` symlink, and first-launch Gatekeeper README.
-  - Supports both native macOS (`codesign` + `hdiutil`) and Linux cross-platform (`rcodesign` + `mkfs.hfsplus` + `hfs_populate` + `dmg`) builds with Mach-O relocation verification and round-trip DMG validation.
+  - Supports both native macOS (`codesign` + `hdiutil`) and Docker/Linux cross-platform (`rcodesign` + `mkfs.hfsplus` + `hfs_populate` + `dmg`) builds with Mach-O relocation verification and round-trip DMG validation.
 - **macOS Desktop Integration**:
   - Added Finder/Dock `MacOpenFiles`, `MacOpenFile`, and `MacReopenApp` handlers, `SetAppName`/`SetAppDisplayName`, and LaunchServices `-psn_*` argument filtering.
   - Added `CMD`/`COMMAND` modifier support in hotkey parsing.
